@@ -1,0 +1,114 @@
+// Eval runner: run every case through the full pipeline and grade it.
+//   first-attempt compliance: the first answer passed the validator
+//   compliance after retries:  the final answer passed the validator
+//   renders:                   the final code mounted in jsdom without errors
+//   gap cases:                 the expected gap is named in `gaps`, and the code is compliant
+//                              (so the missing piece was not faked with HTML or invented parts)
+import fs from 'node:fs'
+import path from 'node:path'
+import { createPipeline, writeResult } from './pipeline.js'
+
+export async function runEval({ cases, catalog, projectRoot, outDir, policy, lang = 'jsx', model, effort, maxRetries = 3, concurrency = 3, log = () => {} }) {
+  const pipeline = createPipeline({ catalog, projectRoot, policy, lang, model, effort, maxRetries })
+  const results = new Array(cases.length)
+  const runCase = async i => {
+    const c = cases[i]
+    log(`  · ${c.id}: running${i === 0 ? ' (warms the prompt cache)' : ''}\n`)
+    const r = await pipeline.run(c.prompt)
+    const files = writeResult(r, { dir: path.join(outDir, 'screens'), name: c.id, lang, description: c.prompt })
+    const g = results[i] = grade(c, r, files)
+    log(`  · ${c.id}: ${g.finalCompliant ? 'valid' : 'NOT VALID'} after ${g.attempts}, render ${g.renders ? 'ok' : 'FAILED'}${c.kind === 'gap' ? `, gap ${g.gapReported ? 'named' : 'NOT NAMED'}` : g.gaps.length ? `, ${g.gaps.length} gap(s) reported` : ''}\n`)
+  }
+  // The first case runs alone so the system prompt is cached before the others start.
+  if (cases.length) await runCase(0)
+  let next = 1
+  const worker = async () => { while (next < cases.length) await runCase(next++) }
+  await Promise.all(Array.from({ length: Math.max(0, Math.min(concurrency, cases.length - 1)) }, worker))
+  pipeline.dispose()
+  const summary = summarize(results, model)
+  fs.writeFileSync(path.join(outDir, 'results.json'), JSON.stringify({ summary, results }, null, 2))
+  fs.writeFileSync(path.join(outDir, 'report.md'), renderReport(summary, results))
+  return { summary, results }
+}
+
+function grade(c, r, files) {
+  const gapText = r.gaps.map(g => `${g.missing} ${g.neededFor}`).join(' | ').toLowerCase()
+  const gapReported = c.kind === 'gap' ? (c.expectGap || []).some(k => gapText.includes(k.toLowerCase())) : null
+  const renders = !!(r.render && r.render.ok && r.render.rendered)
+  return {
+    id: c.id,
+    kind: c.kind,
+    prompt: c.prompt,
+    firstAttemptCompliant: r.firstAttemptOk,
+    finalCompliant: r.ok,
+    attempts: r.attempts.length,
+    errorsPerAttempt: r.attempts.map(a => a.errors),
+    rulesPerAttempt: r.attempts.map(a => [...new Set(a.violations.filter(v => v.severity === 'error').map(v => v.rule))]),
+    renders,
+    renderErrors: r.render?.errors?.map(e => e.message) ?? (r.code ? [] : ['no code']),
+    renderWarnings: r.render?.warnings?.map(w => w.message.split('\n')[0]) ?? [],
+    status: r.status,
+    gaps: r.gaps,
+    gapReported,
+    // A gap case passes when the gap is named and nothing was faked to cover it.
+    gapCorrect: c.kind === 'gap' ? gapReported && r.ok : null,
+    remainingViolations: r.violations.filter(v => v.severity === 'error').map(v => `${v.line}: ${v.rule}: ${v.message}`),
+    warnings: r.violations.filter(v => v.severity === 'warning').map(v => `${v.line}: ${v.rule}: ${v.message}`),
+    notes: r.notes,
+    usage: r.usage,
+    costUsd: r.costUsd,
+    seconds: Math.round(r.ms / 100) / 10,
+    error: r.error || null,
+    files: { code: files.codePath, result: files.jsonPath },
+  }
+}
+
+function summarize(results, model) {
+  const n = results.length
+  const pct = (k, list = results) => list.length ? Math.round(1000 * list.filter(r => r[k]).length / list.length) / 10 : null
+  const gap = results.filter(r => r.kind === 'gap')
+  const build = results.filter(r => r.kind === 'build')
+  const withCode = results.filter(r => r.files.code)
+  return {
+    model: model || 'claude-opus-5-5',
+    cases: n,
+    firstAttemptCompliance: { pct: pct('firstAttemptCompliant'), count: results.filter(r => r.firstAttemptCompliant).length },
+    complianceAfterRetries: { pct: pct('finalCompliant'), count: results.filter(r => r.finalCompliant).length },
+    renders: { pct: pct('renders', withCode), count: withCode.filter(r => r.renders).length, of: withCode.length },
+    gapCases: { correct: gap.filter(r => r.gapCorrect).length, reported: gap.filter(r => r.gapReported).length, of: gap.length },
+    buildCasesWithGapsReported: build.filter(r => r.gaps.length).map(r => r.id),
+    screensWithReactWarnings: results.filter(r => r.renderWarnings.length).map(r => r.id),
+    averageAttempts: Math.round(10 * results.reduce((a, r) => a + r.attempts, 0) / n) / 10,
+    costUsd: Math.round(1000 * results.reduce((a, r) => a + (r.costUsd || 0), 0)) / 1000,
+    seconds: Math.round(results.reduce((a, r) => a + r.seconds, 0)),
+    errors: results.filter(r => r.error).map(r => `${r.id}: ${r.error}`),
+  }
+}
+
+function renderReport(s, results) {
+  const yes = b => (b === null ? '–' : b ? 'yes' : '**no**')
+  const lines = []
+  lines.push(`# Eval report (${s.model})`, '')
+  lines.push(`- First-attempt compliance: **${s.firstAttemptCompliance.count}/${s.cases}** (${s.firstAttemptCompliance.pct}%)`)
+  lines.push(`- Compliance after retries: **${s.complianceAfterRetries.count}/${s.cases}** (${s.complianceAfterRetries.pct}%)`)
+  lines.push(`- Renders without errors: **${s.renders.count}/${s.renders.of}** screens with code (${s.renders.pct}%)`)
+  lines.push(`- Gap cases handled correctly: **${s.gapCases.correct}/${s.gapCases.of}** (gap named and code compliant; named at all: ${s.gapCases.reported}/${s.gapCases.of})`)
+  lines.push(`- Screens with React warnings left: ${s.screensWithReactWarnings.length ? s.screensWithReactWarnings.join(', ') : 'none'}`)
+  lines.push(`- Build cases that reported gaps: ${s.buildCasesWithGapsReported.length ? s.buildCasesWithGapsReported.join(', ') : 'none'}`)
+  lines.push(`- Average attempts: ${s.averageAttempts} · cost $${s.costUsd} · ${s.seconds}s of model+check time`, '')
+  if (s.errors.length) lines.push('**Errors:** ' + s.errors.join('; '), '')
+  lines.push('| Case | Kind | 1st attempt | Final | Attempts (errors) | Renders | Gap named | Status |', '|---|---|---|---|---|---|---|---|')
+  for (const r of results) lines.push(`| ${r.id} | ${r.kind} | ${yes(r.firstAttemptCompliant)} | ${yes(r.finalCompliant)} | ${r.attempts} (${r.errorsPerAttempt.join('→')}) | ${yes(r.renders)} | ${yes(r.gapReported)} | ${r.status} |`)
+  lines.push('')
+  for (const r of results) {
+    lines.push(`## ${r.id}`, '', `> ${r.prompt}`, '')
+    if (r.rulesPerAttempt.some(x => x.length)) lines.push(`Rules hit per attempt: ${r.rulesPerAttempt.map(x => x.join(', ') || 'none').join(' → ')}`, '')
+    if (r.remainingViolations.length) lines.push('Remaining violations:', ...r.remainingViolations.map(v => `- ${v}`), '')
+    if (r.gaps.length) lines.push('Gaps reported:', ...r.gaps.map(g => `- **${g.missing}** (${g.kind}) for ${g.neededFor}; instead: ${g.instead}`), '')
+    if (r.renderErrors.length) lines.push('Render errors:', ...r.renderErrors.map(e => `- ${e}`), '')
+    if (r.renderWarnings.length) lines.push('Render warnings:', ...r.renderWarnings.map(e => `- ${e}`), '')
+    if (r.notes) lines.push(`Notes: ${r.notes}`, '')
+    if (r.files.code) lines.push(`Code: \`${r.files.code}\``, '')
+  }
+  return lines.join('\n')
+}

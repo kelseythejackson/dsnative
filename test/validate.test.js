@@ -318,6 +318,9 @@ export default () => (
     <DataTable data={rows} columns={[{ header: 'Name', field: 'name', minWidth: '200px' }]} />
   </Stack>
 )` },
+  { name: 'CSS-typed props take CSS values', errors: [], code: `
+import { Table } from '@primer/react/experimental'
+export default () => <Table.Container><Table aria-label="t" gridTemplateColumns="minmax(96px, auto) 1fr"><Table.Body><Table.Row><Table.Cell>a</Table.Cell><Table.Cell>b</Table.Cell></Table.Row></Table.Body></Table></Table.Container>` },
   { name: 'raw spacing is still a violation', errors: ['invalid-prop-value', 'hard-coded-size'], code: `
 import { Stack } from '@primer/react'
 const box = { padding: '12px' }

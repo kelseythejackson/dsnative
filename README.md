@@ -5,8 +5,8 @@ design system (components, props, variants, composition rules, usage examples an
 tokens), then checks generated screens against it. Generation is built on both in later
 stages.
 
-Status: **Stages 1 (catalog) and 2 (validator) are done.** The generation loop and preview
-are not built yet.
+Status: **Stages 1 (catalog), 2 (validator) and 3 (generation loop + eval) are done.** The
+preview UI is not built yet.
 
 ## Try it on GitHub Primer
 
@@ -51,6 +51,28 @@ with different conventions, and the tests run against both of them and against P
 | Examples | Babel parses stories; story args are inlined; each example is marked on-system or not (raw HTML, escape-hatch props, non-catalog imports) |
 | Composition | A subcomponent must sit inside its parent when every story that shows its surrounding JSX agrees |
 | Tokens | Categorized by `$type`, name and value; references are resolved; per-theme values are kept |
+
+## Generation
+
+Needs Claude API credentials: `ant auth login` (or `ANTHROPIC_API_KEY`).
+
+```sh
+node bin/dsgen.js generate "A repository settings page with a danger zone"   # add --tsx for TSX
+node bin/dsgen.js eval evals/primer.json                                     # 18 cases, full report
+```
+
+1. The system prompt is built from the catalog: every usable component with its props,
+   values, placement rules and one on-system example, the icon set, and the policy as rules.
+   It is identical for every request, so it is cached (about 61k tokens for Primer).
+2. The model (`claude-opus-5-5` by default) returns JSON: `code`, `gaps`, `status`, `notes`.
+3. The validator checks the code. On errors, the violations (with allowed values and hints) go
+   back to the model, up to `--max-retries` (3). If it still fails, the code is returned with
+   its violations listed, never silently.
+4. The final code is bundled with esbuild, wrapped in the system's providers, and mounted in
+   jsdom; uncaught errors, React console errors and empty renders are reported.
+
+Results go to `.dsgen/screens/` (code + JSON). `dsgen eval` writes `report.md` and
+`results.json` under `.dsgen/eval/<time>/`.
 
 ## Validation
 

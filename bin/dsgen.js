@@ -4,12 +4,16 @@
 //   dsgen ingest [<target>]          build .dsgen/catalog.json (+ catalog.html report)
 //   dsgen validate <file...>         check generated screens against the catalog
 //                                    (--json, --no-types, --catalog=path)
+//   dsgen generate "<description>"   generate, validate and render-check a screen
+//                                    (--tsx, --name=x, --max-retries=3, --effort=medium,
+//                                     --model=id, --no-render, --json)
 import fs from 'node:fs'
 import path from 'node:path'
 import { detectConfig, loadConfig } from '../src/config.js'
 import { buildCatalog, writeCatalog } from '../src/ingest/index.js'
 import { writeCatalogReport } from '../src/report/catalog-report.js'
 import { createValidator, formatViolations } from '../src/validate/index.js'
+import { createPipeline, loadCatalog, slugify, writeResult } from '../src/pipeline.js'
 
 const args = process.argv.slice(2)
 const cmd = args[0]
@@ -77,8 +81,77 @@ async function main() {
     if (flags.json) console.log(JSON.stringify(results, null, 2))
     process.exit(results.every(r => r.ok) ? 0 : 2)
   }
-  console.log('Usage: dsgen <init|ingest|validate> [target|files] [--config=path] [--out=dir]')
+  if (cmd === 'generate') {
+    const description = positional.join(' ').trim()
+    if (!description) throw new Error('Usage: dsgen generate "<screen description>" [--tsx]')
+    const catalog = loadCatalog(path.resolve(cwd, flags.catalog || path.join(outDir, 'catalog.json')))
+    const projectRoot = fs.existsSync(configPath) ? path.dirname(configPath) : cwd
+    const policy = fs.existsSync(configPath) ? JSON.parse(fs.readFileSync(configPath, 'utf8')) : {}
+    const lang = flags.tsx ? 'tsx' : 'jsx'
+    const pipeline = createPipeline({
+      catalog, projectRoot, policy, lang, model: flags.model, effort: flags.effort || 'medium',
+      maxRetries: flags['max-retries'] != null ? Number(flags['max-retries']) : 3, render: !flags['no-render'],
+    })
+    const log = flags.json ? () => {} : m => process.stderr.write(m)
+    const r = await pipeline.run(description, {
+      onEvent: e => {
+        if (e.type === 'request') log(`  · attempt ${e.attempt}: generating…`)
+        if (e.type === 'validated') log(e.ok ? ' ok\n' : ` ${e.errors} errors\n`)
+        if (e.type === 'render') log(' rendering…')
+      },
+    })
+    pipeline.dispose()
+    const name = flags.name || slugify(description)
+    const files = writeResult(r, { dir: path.join(outDir, 'screens'), name, lang, description })
+    if (flags.json) { console.log(JSON.stringify({ ...r, files }, null, 2)); process.exit(r.ok ? 0 : 2) }
+    printResult(r, files)
+    process.exit(r.ok && (!r.render || r.render.ok) ? 0 : 2)
+  }
+  if (cmd === 'eval') {
+    const file = positional[0]
+    if (!file) throw new Error('Usage: dsgen eval <cases.json> [--only=id,id] [--concurrency=3]')
+    const spec = JSON.parse(fs.readFileSync(path.resolve(cwd, file), 'utf8'))
+    const only = flags.only ? new Set(String(flags.only).split(',')) : null
+    const cases = spec.cases.filter(c => !only || only.has(c.id))
+    const catalog = loadCatalog(path.resolve(cwd, flags.catalog || path.join(outDir, 'catalog.json')))
+    const projectRoot = fs.existsSync(configPath) ? path.dirname(configPath) : cwd
+    const policy = fs.existsSync(configPath) ? JSON.parse(fs.readFileSync(configPath, 'utf8')) : {}
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
+    const evalDir = path.join(outDir, 'eval', stamp)
+    console.log(`Running ${cases.length} cases → ${path.relative(cwd, evalDir)}`)
+    const { runEval } = await import('../src/eval.js')
+    const { summary } = await runEval({
+      cases, catalog, projectRoot, outDir: evalDir, policy, lang: flags.tsx ? 'tsx' : 'jsx', model: flags.model,
+      effort: flags.effort || 'medium', maxRetries: flags['max-retries'] != null ? Number(flags['max-retries']) : 3,
+      concurrency: Number(flags.concurrency || 3), log: m => process.stdout.write(m),
+    })
+    console.log(`\n${JSON.stringify(summary, null, 2)}\nReport: ${path.relative(cwd, path.join(evalDir, 'report.md'))}`)
+    return
+  }
+  console.log('Usage: dsgen <init|ingest|validate|generate> [target|files|description] [--config=path] [--out=dir]')
   process.exit(cmd ? 1 : 0)
+}
+
+function printResult(r, files) {
+  if (r.error) console.log(`\nERROR: ${r.error}`)
+  const verdict = r.ok ? 'VALID' : r.code ? 'NOT VALID (shown with its violations)' : 'NO CODE'
+  console.log(`\n${verdict} after ${r.attempts.length} attempt${r.attempts.length === 1 ? '' : 's'} · status: ${r.status ?? 'n/a'}`)
+  const shown = r.violations.filter(v => v.severity !== 'info')
+  if (shown.length) console.log(formatViolations(shown).replace(/^/gm, '  '))
+  if (r.gaps.length) {
+    console.log('\nGaps (not in the design system):')
+    for (const g of r.gaps) console.log(`  - ${g.missing} [${g.kind}] for ${g.neededFor}; instead: ${g.instead}`)
+  }
+  if (r.notes) console.log(`\nNotes: ${r.notes}`)
+  if (r.render) {
+    console.log(`\nRender: ${r.render.ok ? 'OK' : 'FAILED'}${r.render.rendered ? '' : ' (nothing rendered)'}`)
+    for (const e of r.render.errors) console.log(`  error: ${e.message}`)
+    for (const w of r.render.warnings) console.log(`  warning: ${w.message.split('\n')[0]}`)
+  }
+  const u = r.usage
+  console.log(`\nTokens: ${u.input_tokens} in, ${u.cache_read_input_tokens} cached, ${u.cache_creation_input_tokens} cache-write, ${u.output_tokens} out${r.costUsd != null ? ` · $${r.costUsd.toFixed(3)}` : ''} · ${(r.ms / 1000).toFixed(1)}s`)
+  if (files.codePath) console.log(`Code: ${path.relative(cwd, files.codePath)}`)
+  console.log(`Result: ${path.relative(cwd, files.jsonPath)}`)
 }
 
 main().catch(e => { console.error(`dsgen: ${e.message}`); if (flags.debug) console.error(e.stack); process.exit(1) })

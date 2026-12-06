@@ -1,0 +1,162 @@
+// Generation loop: description -> model -> validator -> (feedback -> model)* -> result.
+// The validator decides compliance; the model never gets the last word. If the code still
+// has errors after the retry budget, the result says so and lists them.
+import Anthropic from '@anthropic-ai/sdk'
+import { buildSystemPrompt, buildUserPrompt, buildFeedbackPrompt, OUTPUT_SCHEMA } from './prompt.js'
+import { formatViolations } from '../validate/index.js'
+
+export const DEFAULT_MODEL = 'claude-opus-5-5'
+
+// USD per million tokens. Unknown models report token counts without a cost.
+const PRICES = {
+  'claude-opus-5-5': { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
+  'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
+}
+
+export function estimateCost(model, usage) {
+  const p = PRICES[model]
+  if (!p) return null
+  return (usage.input_tokens * p.input + usage.output_tokens * p.output +
+    usage.cache_read_input_tokens * p.cacheRead + usage.cache_creation_input_tokens * p.cacheWrite) / 1e6
+}
+
+/** The default model call: streamed (long outputs), structured JSON, cached system prompt. */
+export function anthropicCaller({ client = new Anthropic(), maxTokens = 32000 } = {}) {
+  return async ({ model, system, messages, effort }) => {
+    const stream = client.messages.stream({
+      model,
+      max_tokens: maxTokens,
+      system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
+      messages,
+      output_config: { effort, format: { type: 'json_schema', schema: OUTPUT_SCHEMA } },
+    })
+    return stream.finalMessage()
+  }
+}
+
+function parseOutput(message) {
+  if (message.stop_reason === 'refusal') throw new GenerationError('The model declined this request.', 'refusal')
+  if (message.stop_reason === 'max_tokens') throw new GenerationError('The model ran out of output tokens before finishing.', 'max_tokens')
+  const text = message.content.filter(b => b.type === 'text').map(b => b.text).join('')
+  try {
+    const out = JSON.parse(text)
+    return { status: out.status, code: stripFences(out.code || ''), gaps: out.gaps || [], notes: out.notes || '' }
+  } catch {
+    throw new GenerationError('The model did not return valid JSON.', 'bad_json')
+  }
+}
+
+// Models sometimes wrap code in a Markdown fence even inside JSON.
+function stripFences(code) {
+  const m = code.trim().match(/^```[\w-]*\n([\s\S]*?)\n```$/)
+  return m ? m[1] : code
+}
+
+// React formats warnings with %s placeholders; the component stack after them is what matters.
+function cleanReactMessage(m) {
+  return m.replace(/%s/g, '').replace(/\s+/g, ' ').slice(0, 400)
+}
+
+export class GenerationError extends Error {
+  constructor(message, code) { super(message); this.code = code }
+}
+
+const score = c => (c.validation.ok ? 1e6 : 0) - c.validation.errors * 1000 - c.validation.warnings
+
+const addUsage = (a, u) => ({
+  input_tokens: a.input_tokens + (u.input_tokens || 0),
+  output_tokens: a.output_tokens + (u.output_tokens || 0),
+  cache_read_input_tokens: a.cache_read_input_tokens + (u.cache_read_input_tokens || 0),
+  cache_creation_input_tokens: a.cache_creation_input_tokens + (u.cache_creation_input_tokens || 0),
+})
+
+/**
+ * generateScreen({ description, catalog, validator, ... }) -> {
+ *   ok, status, code, gaps, notes, violations, attempts: [{ ok, errors, violations, ms }],
+ *   firstAttemptOk, usage, costUsd, ms, error? }
+ * `ok` is the validator's verdict on the final code. On failure the code is still returned,
+ * with its violations, so nothing is hidden.
+ */
+export async function generateScreen({
+  description, catalog, validator, model = DEFAULT_MODEL, effort = 'medium', lang = 'jsx',
+  maxRetries = 3, callModel = anthropicCaller(), policy, system, onEvent = () => {},
+  renderCheck = null,
+}) {
+  const t0 = Date.now()
+  system ||= buildSystemPrompt(catalog, { policy, lang })
+  const messages = [{ role: 'user', content: [{ type: 'text', text: buildUserPrompt(description, { lang }) }] }]
+  let usage = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
+  const attempts = []
+  let last = null
+
+  for (let attempt = 1; attempt <= maxRetries + 1; attempt++) {
+    onEvent({ type: 'request', attempt })
+    const ta = Date.now()
+    let message
+    try {
+      message = await callModel({ model, system, messages, effort })
+    } catch (e) {
+      return finish({ error: e instanceof Anthropic.APIError ? `API error ${e.status}: ${e.message}` : e.message })
+    }
+    usage = addUsage(usage, message.usage || {})
+    let out
+    try { out = parseOutput(message) } catch (e) { return finish({ error: e.message }) }
+
+    let result
+    let render = null
+    if (!out.code.trim()) {
+      // Nothing to validate: a pure gap report ("unsupported").
+      result = { ok: out.status === 'unsupported', errors: 0, warnings: 0, violations: [] }
+    } else {
+      result = validator.validate(out.code)
+      // Only compliant code is worth rendering. A crash blocks; React's console errors
+      // (bad nesting, missing keys) are warnings that still earn a retry.
+      if (result.ok && renderCheck) {
+        onEvent({ type: 'render', attempt })
+        render = await renderCheck(out.code)
+        const extra = [
+          ...render.errors.map(e => ({ rule: 'render-error', severity: 'error', message: `Rendering failed: ${e.message}`, line: null, column: null })),
+          ...render.warnings.map(w => ({ rule: 'react-warning', severity: 'warning', message: `React reported while rendering: ${cleanReactMessage(w.message)}`, line: null, column: null })),
+        ]
+        const violations = [...result.violations, ...extra]
+        const errors = violations.filter(v => v.severity === 'error').length
+        result = { ...result, ok: errors === 0, errors, warnings: violations.filter(v => v.severity === 'warning').length, violations }
+      }
+    }
+    attempts.push({ attempt, ok: result.ok, errors: result.errors, warnings: result.warnings, violations: result.violations, status: out.status, gaps: out.gaps.length, ms: Date.now() - ta })
+    const candidate = { ...out, validation: result, render, attempt }
+    // Keep the best answer so far: compliant beats non-compliant, then fewer warnings. A retry
+    // for React warnings must never replace compliant code with something worse.
+    if (!last || score(candidate) >= score(last)) last = candidate
+    onEvent({ type: 'validated', attempt, ok: result.ok, errors: result.errors })
+    const reactWarnings = result.violations.some(v => v.rule === 'react-warning')
+    if ((result.ok && !reactWarnings) || attempt > maxRetries) break
+
+    // Feed the violations back. Keep the whole assistant turn (thinking included).
+    messages.push({ role: 'assistant', content: message.content })
+    const formatted = formatViolations(result.violations.filter(v => v.severity !== 'info' && (v.severity === 'error' || v.rule === 'react-warning' || !result.ok)))
+    messages.push({ role: 'user', content: [{ type: 'text', text: buildFeedbackPrompt(result.violations, formatted) }] })
+  }
+  return finish({})
+
+  function finish({ error }) {
+    const v = last?.validation
+    return {
+      ok: !error && !!v?.ok,
+      status: last?.status ?? null,
+      code: last?.code ?? '',
+      gaps: last?.gaps ?? [],
+      notes: last?.notes ?? '',
+      violations: v?.violations ?? [],
+      render: last?.render ?? null,
+      attempts,
+      firstAttemptOk: attempts[0]?.ok ?? false,
+      chosenAttempt: last?.attempt ?? null,
+      usage,
+      costUsd: estimateCost(model, usage),
+      model,
+      ms: Date.now() - t0,
+      ...(error ? { error } : {}),
+    }
+  }
+}

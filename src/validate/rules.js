@@ -25,6 +25,7 @@ const VAR_REF = /var\(\s*--([\w-]+)/g
 // Props and data keys that hold a dimension. Raw sizes may go here when policy allows;
 // spacing (gap, padding, margin) never takes raw values.
 const SIZE_NAME = /(width|height|size)$/i
+const CSS_TYPE = /CSSProperties|csstype|\bProperty\.\w/
 // Names that read as CSS properties: never accepted as undeclared props, even on open types.
 const INTERACTIVE_TAGS = new Set(['a', 'button', 'input', 'select', 'textarea', 'summary', 'details', 'label', 'form', 'option', 'dialog', 'iframe', 'video', 'audio', 'img', 'area', 'embed', 'object'])
 const CSS_LIKE = /^(margin|padding|color|bg|background|border|font|display|position|top|left|right|bottom|zIndex|opacity|width|height|min[A-Z]|max[A-Z]|overflow|gap|boxShadow|lineHeight|letterSpacing|textAlign|transform)/
@@ -517,8 +518,16 @@ function runStatic(code, index, { requireDefaultExport = true, policy: policyOve
       while (q && (q.isConditionalExpression() || q.isLogicalExpression() || q.isTemplateLiteral() || q.isJSXExpressionContainer())) q = q.parentPath
       const inAttr = !!q && q.isJSXAttribute()
       const keyName = inAttr ? q.node.name.name : q && q.isObjectProperty() && !q.node.computed ? (q.node.key.name ?? q.node.key.value) : null
-      const sizeSlot = policy.allowRawSizesOnSizeProps && typeof keyName === 'string' && SIZE_NAME.test(keyName) &&
-        !path.findParent(p => p.isJSXAttribute() && escape.has(p.node.name.name))
+      const insideEscape = !!path.findParent(p => p.isJSXAttribute() && escape.has(p.node.name.name))
+      // A prop the library itself types as a CSS value (gridTemplateColumns: CSSProperties[...])
+      // is part of its API, so CSS lengths are allowed there.
+      let cssTyped = false
+      if (inAttr && q.parentPath?.isJSXOpeningElement()) {
+        const t = tagOf(jsxName(q.parentPath.node.name))
+        const def = t.kind === 'component' && t.comp.props.find(d => d.name === keyName)
+        cssTyped = !!def && CSS_TYPE.test(def.type || '')
+      }
+      const sizeSlot = !insideEscape && (cssTyped || (policy.allowRawSizesOnSizeProps && typeof keyName === 'string' && SIZE_NAME.test(keyName)))
       checkRawValue(text, inAttr, index, add, path.node, { allowUnits: sizeSlot })
     },
   })

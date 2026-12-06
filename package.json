@@ -15,6 +15,7 @@
     "verify:stories": "node scripts/validate-stories.js vendor/primer-react/packages/react --types"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@babel/generator": "^8.1.5",
     "@babel/parser": "^8.1.5",
     "@babel/traverse": "^8.1.5",
@@ -23,7 +24,9 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@types/react-is": "^19.3.0",
+    "esbuild": "^0.28.2",
     "fast-glob": "^3.3.3",
+    "jsdom": "^31.0.1",
     "json5": "^2.2.3",
     "react": "^19.3.1",
     "react-docgen": "^8.0.4",
