@@ -1,0 +1,61 @@
+{
+  "target": "vendor/primer-react/packages/react",
+  "escapeHatchProps": [
+    "className",
+    "style",
+    "sx",
+    "css",
+    "styles",
+    "classNames",
+    "dangerouslySetInnerHTML",
+    "UNSAFE_className",
+    "UNSAFE_style"
+  ],
+  "polymorphicProps": [
+    "as",
+    "forwardedAs",
+    "component"
+  ],
+  "allowedHtmlElements": [],
+  "includeExperimental": true,
+  "includeDeprecated": false,
+  "maxExamplesPerComponent": 6,
+  "typesFrom": "@primer/react",
+  "stories": [
+    "vendor/primer-react/packages/react/**/*.stories.{tsx,jsx,ts,js}"
+  ],
+  "docs": [
+    "vendor/primer-react/packages/react/**/*.{md,mdx}"
+  ],
+  "tokens": [
+    "node_modules/@primer/primitives/dist/css/base/motion/motion.css",
+    "node_modules/@primer/primitives/dist/css/base/size/size.css",
+    "node_modules/@primer/primitives/dist/css/base/size/z-index.css",
+    "node_modules/@primer/primitives/dist/css/base/typography/typography.css",
+    "node_modules/@primer/primitives/dist/css/functional/motion/motion.css",
+    "node_modules/@primer/primitives/dist/css/functional/size/border.css",
+    "node_modules/@primer/primitives/dist/css/functional/size/breakpoints.css",
+    "node_modules/@primer/primitives/dist/css/functional/size/radius.css",
+    "node_modules/@primer/primitives/dist/css/functional/size/size.css",
+    "node_modules/@primer/primitives/dist/css/functional/size/z-index.css",
+    "node_modules/@primer/primitives/dist/css/functional/spacing/space.css",
+    "node_modules/@primer/primitives/dist/css/functional/themes/dark-colorblind-high-contrast.css",
+    "node_modules/@primer/primitives/dist/css/functional/themes/dark-colorblind.css",
+    "node_modules/@primer/primitives/dist/css/functional/themes/dark-dimmed-high-contrast.css",
+    "node_modules/@primer/primitives/dist/css/functional/themes/dark-dimmed.css",
+    "node_modules/@primer/primitives/dist/css/functional/themes/dark-high-contrast.css",
+    "node_modules/@primer/primitives/dist/css/functional/themes/dark-tritanopia-high-contrast.css",
+    "node_modules/@primer/primitives/dist/css/functional/themes/dark-tritanopia.css",
+    "node_modules/@primer/primitives/dist/css/functional/themes/dark.css",
+    "node_modules/@primer/primitives/dist/css/functional/themes/light-colorblind-high-contrast.css",
+    "node_modules/@primer/primitives/dist/css/functional/themes/light-colorblind.css",
+    "node_modules/@primer/primitives/dist/css/functional/themes/light-high-contrast.css",
+    "node_modules/@primer/primitives/dist/css/functional/themes/light-tritanopia-high-contrast.css",
+    "node_modules/@primer/primitives/dist/css/functional/themes/light-tritanopia.css",
+    "node_modules/@primer/primitives/dist/css/functional/themes/light.css",
+    "node_modules/@primer/primitives/dist/css/functional/typography/typography.css"
+  ],
+  "companionPackages": [
+    "@primer/octicons-react"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "name": "@acme/ds",
+  "version": "2.1.0",
+  "type": "module",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
+    "./labs": { "types": "./dist/labs.d.ts", "import": "./dist/labs.js" },
+    "./styles.css": "./dist/styles.css"
+  },
+  "peerDependencies": { "react": ">=18" }
+}
