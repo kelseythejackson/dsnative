@@ -40,6 +40,10 @@
         {
           "kind": "class", "name": "XButton", "customElement": true, "tagName": "x-button",
           "description": "A button.",
+          "members": [
+            { "kind": "field", "name": "form", "type": { "text": "HTMLFormElement | null" }, "readonly": true, "description": "The owning form. Use the form attribute to associate it with a form by id." },
+            { "kind": "field", "name": "value", "type": { "text": "string" }, "description": "Submitted with the form." }
+          ],
           "attributes": [
             { "name": "variant", "type": { "text": "XButtonVariant" }, "default": "'default'", "description": "Appearance.", "fieldName": "variant" },
             { "name": "size", "type": { "text": "'s' | 'm' | 'l'" }, "description": "Size.", "fieldName": "size" },

@@ -81,7 +81,7 @@ Catalogs and configs record their `framework`; a catalog or config without the f
 | Adapter | Recognizes | Catalog from | Status |
 |---|---|---|---|
 | `react` | any React package (the fallback) | TypeScript declarations or react-docgen, Storybook stories, docs | catalog, validation, generation, render, studio |
-| `html` | a package with a Custom Elements Manifest (`custom-elements.json`), e.g. a Lit library | the manifest, attribute types from its `.d.ts` files, `html` code blocks in its docs, its utility-class stylesheets | catalog only; validation, generation and rendering are next |
+| `html` | a package with a Custom Elements Manifest (`custom-elements.json`), e.g. a Lit library | the manifest, attribute types from its `.d.ts` files, `html` code blocks in its docs, its utility-class stylesheets | catalog, validation; generation and rendering are next |
 
 For web components, `ingest` reads every custom element's attributes (named types such as
 `ButtonVariant` resolved to their values), events, slots, CSS parts and custom properties;
@@ -165,6 +165,26 @@ them. Two things go unchecked in JSX: a value that depends on props or state, an
 inside data passed to a typed prop (for example a `field` in a data table's `columns`), where
 only TypeScript knows the allowed values and it widens right and wrong values alike. TSX output
 has neither gap.
+
+### Web components (HTML)
+
+For an `html` catalog, `dsgen validate screen.html` checks an HTML fragment with parse5, so
+every violation has a line and column:
+
+| Rule | Catches |
+|---|---|
+| `unknown-element`, `disallowed-component` | custom elements the catalog doesn't have (with the closest names, or report a gap) and deprecated ones |
+| `raw-html`, `disallowed-element`, `not-a-fragment` | native elements outside `allowedHtmlElements` (`<button>` hints at the library's button); `<script>`, `<style>`, `<iframe>`…; whole documents |
+| `unknown-attribute`, `invalid-attribute-value` | attributes the element doesn't declare (global, `aria-*` and `data-*` are fine; a property without an attribute is called out), enum and number values, and `disabled="false"`, which turns a boolean attribute on |
+| `escape-hatch-attribute`, `inline-event-handler`, `unknown-class` | `style`, `onclick`, classes that aren't the library's utilities |
+| `composition`, `unknown-slot`, `missing-slot` | parts outside their element; `slot="x"` where the parent has no slot x; a part the examples always put in one slot (`<x-tab slot="tab">`) |
+| `html-syntax`, `unclosed-element` | self-closed custom elements (`<x-icon />` swallows what follows), duplicate attributes, stray end tags |
+| `inline-svg` | an `<svg>` outside a library element, or non-drawing elements inside one |
+| `duplicate-id`, `missing-id-reference` (warning) | ids, and `for`/`aria-describedby`/`form`… pointing at ids not in the screen |
+| `usually-set-prop` (warning / info), `no-components` | as for React |
+
+Run over Minnow's own docs, it passes 208 of the 210 examples ingest marks on-system (the two
+are whole-page snippets with `<html>`) and fails all 565 off-system ones.
 
 ## Security model
 

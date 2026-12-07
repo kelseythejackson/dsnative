@@ -3,9 +3,10 @@
 // native content elements around them, and the library's utility classes.
 import { HTML_DEFAULTS, recognizesHtml, detectHtmlConfig } from './config.js'
 import { extractHtmlCatalog } from './catalog.js'
+import { createHtmlValidator } from './validate.js'
 
 const notYet = what => () => {
-  throw new Error(`${what} for web component (HTML) design systems is not built yet. The catalog is; validation, generation and rendering come next.`)
+  throw new Error(`${what} for web component (HTML) design systems is not built yet. The catalog and validator are; generation and rendering come next.`)
 }
 
 export default {
@@ -19,7 +20,7 @@ export default {
   detect: detectHtmlConfig,
   extractCatalog: extractHtmlCatalog,
 
-  createValidator: notYet('Validation'),
+  createValidator: createHtmlValidator,
   prompts: { buildSystemPrompt: notYet('Generation'), buildUserPrompt: notYet('Generation'), buildFeedbackPrompt: notYet('Generation') },
   render: notYet('Rendering'),
   preview: notYet('The studio preview'),

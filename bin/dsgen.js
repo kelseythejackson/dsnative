@@ -19,6 +19,7 @@ import { detectConfig, loadConfig } from '../src/config.js'
 import { buildCatalog, writeCatalog } from '../src/ingest/index.js'
 import { writeCatalogReport } from '../src/report/catalog-report.js'
 import { createValidator, formatViolations } from '../src/validate/index.js'
+import { adapterForCatalog } from '../src/adapters/index.js'
 import { createPipeline, loadCatalog, slugify, writeResult } from '../src/pipeline.js'
 import { ensureWorkspace } from '../src/workspace.js'
 
@@ -74,9 +75,11 @@ async function main() {
     // Policy edits in dsgen.config.json apply without re-ingesting.
     const policy = fs.existsSync(configPath) ? JSON.parse(fs.readFileSync(configPath, 'utf8')) : {}
     const validator = createValidator({ catalog, projectRoot, typecheck: !flags['no-types'], policy })
+    const adapter = adapterForCatalog(catalog)
+    const langOf = file => { const ext = path.extname(file).slice(1); return adapter.langs.includes(ext) ? ext : adapter.defaultLang }
     const results = []
     for (const file of positional) {
-      const r = validator.validate(fs.readFileSync(path.resolve(cwd, file), 'utf8'), { lang: /\.tsx?$/.test(file) ? 'tsx' : 'jsx' })
+      const r = validator.validate(fs.readFileSync(path.resolve(cwd, file), 'utf8'), { lang: langOf(file) })
       results.push({ file, ...r })
       if (!flags.json) {
         console.log(`${r.ok ? 'PASS' : 'FAIL'} ${file}  (${r.errors} errors, ${r.warnings} warnings, ${r.ms} ms)`)
