@@ -3,9 +3,10 @@
 // the studio preview. Catalogs and configs record their framework; one without is React, the
 // only framework dsgen supported before adapters existed.
 import react from './react/index.js'
+import html from './html/index.js'
 
 // Checked in order by detectAdapter; React recognizes everything, so it goes last.
-const ADAPTERS = [react]
+const ADAPTERS = [html, react]
 const BY_NAME = new Map(ADAPTERS.map(a => [a.name, a]))
 
 export function getAdapter(name = 'react') {

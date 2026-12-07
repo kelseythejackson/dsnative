@@ -200,7 +200,7 @@ function renderDetail(id) {
   let h = '<h2>' + esc(c.name) + '</h2>'
   h += '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><span class="badge ' + st + '">' + st + '</span>' +
     (c.allowed ? '' : '<span class="badge excluded">not used for generation</span>') +
-    '<code class="inline">import { ' + esc(c.exportName) + ' } from \\'' + esc(c.importPath) + '\\'</code></div>'
+    (c.tag ? '<code class="inline">&lt;' + esc(c.tag) + '&gt;</code>' : '<code class="inline">import { ' + esc(c.exportName) + ' } from \\'' + esc(c.importPath) + '\\'</code>') + '</div>'
   if (c.deprecatedMessage) h += '<p class="issues">Deprecated: ' + esc(c.deprecatedMessage) + '</p>'
   if (c.description) h += '<p>' + esc(c.description) + '</p>'
   if (subs.length) h += '<p class="muted">Subcomponents: ' + subs.map(s => '<a href="#" data-go="' + esc(s.id) + '">' + esc(s.name) + '</a>').join(', ') + '</p>'
@@ -210,7 +210,7 @@ function renderDetail(id) {
     h += '<table><thead><tr><th style="width:24%">Prop</th><th style="width:14%">Kind</th><th>Values / type</th></tr></thead><tbody>'
     for (const p of c.props) {
       const used = c.usage?.propValues?.[p.name]
-      const policy = C.policy.escapeHatchProps.includes(p.name) ? '<span class="badge deprecated">escape hatch: banned</span>' :
+      const policy = (C.policy.escapeHatchProps || C.policy.escapeHatchAttributes || []).includes(p.name) ? '<span class="badge deprecated">escape hatch: banned</span>' :
         (C.policy.polymorphicProps || []).includes(p.name) && p.kind !== 'enum' ? '<span class="badge deprecated">open polymorphic: banned</span>' : ''
       h += '<tr><td><code>' + esc(p.name) + '</code>' + (p.required ? ' <span class="badge">required</span>' : '') +
         (p.deprecated ? ' <span class="badge deprecated">deprecated</span>' : '') + (p.responsive ? ' <span class="badge">responsive</span>' : '') +
@@ -270,7 +270,7 @@ function renderQuality() {
   const q = C.quality
   const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '–'
   const stat = (n, l) => '<div class="panel stat"><div class="n">' + n + '</div><div class="l">' + l + '</div></div>'
-  let h = '<h2>Catalog quality</h2><p class="muted">Built in ' + (q.buildMs / 1000).toFixed(1) + 's from ' + esc(C.designSystem.source) + '. Entry points: ' + C.designSystem.entryPoints.map(e => esc(e.importPath) + ' (' + e.status + ')').join(', ') + '.</p>'
+  let h = '<h2>Catalog quality</h2><p class="muted">Built in ' + (q.buildMs / 1000).toFixed(1) + 's from ' + esc(C.designSystem.source) + '. ' + (C.designSystem.entryPoints ? 'Entry points: ' + C.designSystem.entryPoints.map(e => esc(e.importPath) + ' (' + e.status + ')').join(', ') : 'Manifest: ' + esc(C.designSystem.manifest || '')) + '.</p>'
   h += '<div class="grid">' + stat(q.allowedComponents, 'components usable for generation (of ' + q.components + ' found)') + stat(q.propsTotal, 'own props on usable components') +
     stat(pct(q.propsWithDescription, q.propsTotal), 'props with a description') + stat(pct(q.allowedWithExamples, q.allowedComponents), 'usable components with examples') +
     stat(pct(q.allowedWithCleanExamples, q.allowedComponents), 'with at least one fully on-system example') + stat(q.stories + ' / ' + q.cleanStories, 'stories parsed / fully on-system') +

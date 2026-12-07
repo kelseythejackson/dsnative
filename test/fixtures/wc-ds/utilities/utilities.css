@@ -1,0 +1,6 @@
+/* Layout utilities. .not-a-class inside a comment is ignored. */
+.x-stack { display: flex; flex-direction: column; }
+.x-gap--s { gap: var(--x-space-s); }
+.x-stack > .x-gap--m { gap: var(--x-space-m); }
+.x-text--lg\@md { font-size: 1.25rem; padding: 0.5rem; }
+@media (min-width: 40em) { .x-hide\@sm { display: none; } }

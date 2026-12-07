@@ -76,8 +76,21 @@ what depends on the framework; the core is shared.
 | Headless Chromium runner (`src/render/browser.js`) | Prompt text; bundling and mounting a screen; the studio preview |
 | Studio, eval, CLI | |
 
-Catalogs and configs record their `framework`. React is the only adapter today
-(`src/adapters/react/`); a catalog or config without the field is React.
+Catalogs and configs record their `framework`; a catalog or config without the field is React.
+
+| Adapter | Recognizes | Catalog from | Status |
+|---|---|---|---|
+| `react` | any React package (the fallback) | TypeScript declarations or react-docgen, Storybook stories, docs | catalog, validation, generation, render, studio |
+| `html` | a package with a Custom Elements Manifest (`custom-elements.json`), e.g. a Lit library | the manifest, attribute types from its `.d.ts` files, `html` code blocks in its docs, its utility-class stylesheets | catalog only; validation, generation and rendering are next |
+
+For web components, `ingest` reads every custom element's attributes (named types such as
+`ButtonVariant` resolved to their values), events, slots, CSS parts and custom properties;
+infers where a part belongs (`<x-tab>` inside `<x-tabs>`) from its description or name and
+checks that against the examples; marks examples that use inline styles, scripts, generic
+`<div>`/`<span>` boxes, unknown elements or non-utility classes as off-system; and records the
+script and stylesheets a page loads to use the elements. Inline SVG icons are allowed inside the
+library's elements (`inlineSvgIcons`, on by default) when drawn with plain shape elements; an
+`<svg>` outside a component, or one holding `<foreignObject>` or `<script>`, is off-system.
 
 ## How extraction works
 

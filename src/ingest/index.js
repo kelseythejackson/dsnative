@@ -12,7 +12,7 @@ export const SCHEMA_VERSION = 2
 
 /**
  * An adapter's extractCatalog(config) returns { designSystem, policy, components, hooks,
- * companions, attributeSets, examples, stats, diagnostics }. Examples taken from docs have
+ * companions, attributeSets, examples, stats, diagnostics, extras }. Examples taken from docs have
  * kind 'docs'; every other kind is a story. Each example lists its elements as
  * { qualified (component id), name, intrinsic, parent, ancestors, props: [{ name, value, known,
  * spread }] }, which is all the steps below need.
@@ -20,7 +20,7 @@ export const SCHEMA_VERSION = 2
 export async function buildCatalog(config, { projectRoot = config.baseDir, log = () => {} } = {}) {
   const t0 = Date.now()
   const adapter = adapterForConfig(config)
-  const { designSystem, policy, components, hooks = [], companions = {}, attributeSets = {}, examples, stats = {}, diagnostics = [] } =
+  const { designSystem, policy, components, hooks = [], companions = {}, attributeSets = {}, examples, stats = {}, diagnostics = [], extras = {} } =
     await adapter.extractCatalog(config, { projectRoot, log })
   const compById = new Map(components.map(c => [c.id, c]))
 
@@ -160,6 +160,8 @@ export async function buildCatalog(config, { projectRoot = config.baseDir, log =
     attributeSets,
     examples: Object.fromEntries(exampleList.map(e => [e.id, e])),
     tokens: tokenResult.tokens,
+    // Adapter-specific sections (an HTML design system's utility classes, say).
+    ...extras,
     tokenThemes: { themes: tokenResult.themes, default: tokenResult.defaultTheme },
     quality: {
       components: components.length,
