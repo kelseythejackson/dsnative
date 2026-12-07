@@ -4,6 +4,13 @@
   "private": true,
   "type": "module",
   "description": "Design-system-native UI generator",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kelseythejackson/dsgen.git"
+  },
+  "homepage": "https://github.com/kelseythejackson/dsgen#readme",
+  "bugs": "https://github.com/kelseythejackson/dsgen/issues",
   "bin": {
     "dsgen": "./bin/dsgen.js"
   },
@@ -36,6 +43,6 @@
     "typescript": "^5.9.3"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   }
 }

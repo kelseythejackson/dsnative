@@ -1,5 +1,7 @@
 # dsgen
 
+[![CI](https://github.com/kelseythejackson/dsgen/actions/workflows/ci.yml/badge.svg)](https://github.com/kelseythejackson/dsgen/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 A design-system-native UI generator. It builds a machine-readable catalog of a React
 design system (components, props, variants, composition rules, usage examples and
 tokens), generates React screens from a description using only that catalog, checks every
