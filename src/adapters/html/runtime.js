@@ -5,6 +5,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import * as esbuild from 'esbuild'
+import { probeInBrowser } from '../../render/browser.js'
 
 const cache = new WeakMap() // catalog -> Map(projectRoot -> Promise<runtime>)
 
@@ -59,4 +60,32 @@ async function build(runtime, projectRoot, { minify = false } = {}) {
     }
   }
   return { js, css, errors, ms: Date.now() - t0 }
+}
+
+/**
+ * Which of the manifest's elements the library's script never defines: a manifest built from
+ * the source while the browser bundle is stale, say. Loads the script once in headless Chromium.
+ * -> { checked, defined, undefined: [tag], errors: [message], ms } or { skipped: reason }
+ */
+export async function checkRuntime(catalog, projectRoot = process.cwd()) {
+  const t0 = Date.now()
+  const tags = Object.values(catalog.components || {}).map(c => c.tag || c.id).filter(t => t && t.includes('-'))
+  if (!tags.length) return { skipped: 'The manifest lists no custom elements.' }
+  const runtime = await build(catalog.designSystem?.runtime || {}, projectRoot)
+  if (runtime.errors.length) return { skipped: runtime.errors.map(e => e.message).join(' ') }
+  let probe
+  try {
+    probe = await probeInBrowser({ scripts: [runtime.js], evaluate: list => list.filter(t => !customElements.get(t)), arg: tags })
+  } catch (e) {
+    return { skipped: e.message }
+  }
+  if (!probe.result) return { skipped: probe.errors.map(e => e.message).join(' ') || 'The check did not run.' }
+  const missing = probe.result.sort()
+  return {
+    checked: tags.length,
+    defined: tags.length - missing.length,
+    undefined: missing,
+    errors: probe.errors.map(e => e.message),
+    ms: Date.now() - t0,
+  }
 }

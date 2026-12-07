@@ -1,7 +1,7 @@
 // The HTML adapter's catalog: a web component library described by a Custom Elements Manifest
 // (test/fixtures/wc-ds), with attribute types from its declarations, html examples from its docs,
 // utility classes from its stylesheets, and the runtime assets a page loads.
-import { test, before } from 'node:test'
+import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -12,6 +12,8 @@ import { attributeType } from '../src/adapters/html/types.js'
 import { inferParent } from '../src/adapters/html/manifest.js'
 import { utilityClasses } from '../src/adapters/html/catalog.js'
 import { analyzeHtml } from '../src/adapters/html/examples.js'
+import { checkRuntime } from '../src/adapters/html/runtime.js'
+import { closeBrowser } from '../src/render/browser.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const target = 'test/fixtures/wc-ds'
@@ -21,6 +23,7 @@ before(async () => {
   detected = detectConfig(target, root)
   cat = await buildCatalog(detected.config, { projectRoot: root })
 })
+after(() => closeBrowser())
 const comp = id => cat.components[id]
 const prop = (id, name) => comp(id).props.find(p => p.name === name)
 const example = (pred) => Object.values(cat.examples).find(pred)
@@ -171,4 +174,29 @@ test('html: inline SVG icons are on-system inside a component, drawn with plain 
   assert.deepEqual(analyzeHtml(code, { ...opts, inlineSvgIcons: true }).issues, [])
   // Styling an icon inline is still an escape hatch.
   assert.deepEqual(analyzeHtml('<x-button><svg style="color:red"><path/></svg></x-button>', { ...opts, inlineSvgIcons: true }).issues, ['style attribute on <svg>'])
+})
+
+test('html: ingest loads the library\'s script and lists the manifest elements it never defines', async () => {
+  const q = cat.quality.runtime
+  assert.equal(q.checked, 5)
+  assert.equal(q.defined, 4)
+  assert.deepEqual(q.undefined, ['x-legacy'])
+  assert.equal(comp('x-legacy').undefinedAtRuntime, true)
+  assert.equal(comp('x-button').undefinedAtRuntime, undefined)
+  // x-legacy is deprecated, so it is noted but not raised as a problem for screens.
+  assert.ok(cat.quality.diagnostics.some(d => /never defines <x-legacy> \(not used for screens\)/.test(d)))
+  assert.ok(!cat.quality.diagnostics.some(d => /Is the bundle stale/.test(d)))
+
+  // A usable element the script never defines: a stale bundle.
+  const stale = structuredClone(cat)
+  stale.components['x-legacy'].allowed = true
+  const v = createValidator({ catalog: stale, projectRoot: root })
+  const r = v.validate('<x-legacy>Old</x-legacy>', { lang: 'html' })
+  assert.equal(r.ok, true)
+  assert.deepEqual(r.violations.filter(x => x.rule === 'undefined-element').map(x => x.severity), ['warning'])
+
+  // No script: skipped with the reason, not an ingest failure.
+  const none = structuredClone(cat)
+  none.designSystem.runtime = { script: 'test/fixtures/wc-ds/dist/missing.js', styles: [] }
+  assert.match((await checkRuntime(none, root)).skipped, /script is missing/)
 })

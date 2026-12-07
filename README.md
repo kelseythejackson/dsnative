@@ -65,6 +65,11 @@ node bin/dsnative.js ingest <package-name-or-path>
 - tokens as CSS custom properties, DTCG JSON or Style Dictionary JSON/JSON5, including
   themes.
 
+For a web component library, ingest also loads the library's script once in headless Chromium
+and lists any element the manifest has but the script never defines, which usually means the
+browser bundle is older than the manifest. Those elements are flagged in the catalog report,
+and the validator warns when a screen uses one.
+
 Nothing is specific to one library. `test/fixtures/` holds two small design systems
 with different conventions, and the tests run against both of them and against Primer.
 
@@ -213,6 +218,7 @@ every violation has a line and column:
 | Rule | Catches |
 |---|---|
 | `unknown-element`, `disallowed-component` | custom elements the catalog doesn't have (with the closest names, or report a gap) and deprecated ones |
+| `undefined-element` (warning) | an element in the manifest that the library's script never defines, found at ingest (a stale build) |
 | `raw-html`, `disallowed-element`, `not-a-fragment` | native elements outside `allowedHtmlElements` (content, structure, tables, media, links, `span` and `form` by default; never `div`; `<button>` hints at the library's button); `<script>`, `<style>`, `<iframe>`…; whole documents |
 | `unknown-attribute`, `invalid-attribute-value` | attributes the element doesn't declare (global, `aria-*` and `data-*` are fine; a property without an attribute is called out), enum and number values, and `disabled="false"`, which turns a boolean attribute on |
 | `escape-hatch-attribute`, `inline-event-handler`, `unknown-class` | `style`, `onclick`, classes that aren't the library's utilities |

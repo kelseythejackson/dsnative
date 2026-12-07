@@ -113,6 +113,44 @@ export async function renderInBrowser({ body = '<div id="root"></div>', scripts 
   }
 }
 
+/**
+ * probeInBrowser({ scripts, evaluate, arg, timeoutMs }) -> { result, errors, warnings, ms }
+ * Runs `scripts` on a blank page, then `evaluate(arg)` in the page, with the same isolation as a
+ * render. For checks on a design system itself rather than on a screen.
+ */
+export async function probeInBrowser({ scripts = [], evaluate, arg, timeoutMs = 10_000 } = {}) {
+  const t0 = Date.now()
+  active++
+  const errors = []
+  const consoleErrors = []
+  let context
+  let timedOut = false
+  try {
+    const browser = await getBrowser()
+    context = await browser.newContext({ serviceWorkers: 'block' })
+    await context.route('**/*', route => route.abort())
+    const page = await context.newPage()
+    page.on('console', msg => { if (msg.type() === 'error') consoleErrors.push(msg.text()) })
+    page.on('pageerror', e => errors.push({ kind: 'uncaught', message: String(e.message || e) }))
+    const result = await withTimeout((async () => {
+      await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body></body></html>')
+      for (const content of scripts) await page.addScriptTag({ content })
+      return page.evaluate(evaluate, arg)
+    })(), timeoutMs, `The page did not finish within ${timeoutMs / 1000}s.`)
+    const warnings = consoleErrors.filter(m => !IGNORED_CONSOLE.some(re => re.test(m))).map(m => ({ kind: 'console', message: m }))
+    return { result, errors: dedupe(errors), warnings: dedupe(warnings), ms: Date.now() - t0 }
+  } catch (e) {
+    timedOut = !!e.timeout
+    errors.push({ kind: e.timeout ? 'timeout' : 'script', message: e.message })
+    return { result: undefined, errors: dedupe(errors), warnings: [], ms: Date.now() - t0 }
+  } finally {
+    if (context) await withTimeout(context.close(), 3000, 'close').catch(() => {})
+    if (timedOut) await closeBrowser()
+    active--
+    scheduleIdleClose()
+  }
+}
+
 function dedupe(list) {
   const seen = new Set()
   return list.filter(x => { const k = `${x.kind}|${x.message}`; if (seen.has(k)) return false; seen.add(k); return true })

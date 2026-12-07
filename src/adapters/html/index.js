@@ -6,6 +6,7 @@ import { extractHtmlCatalog } from './catalog.js'
 import { createHtmlValidator } from './validate.js'
 import { buildSystemPrompt, buildUserPrompt, buildFeedbackPrompt } from './prompt.js'
 import { renderHtmlScreen, previewHtmlScreen, galleryHtmlScreens } from './render.js'
+import { checkRuntime } from './runtime.js'
 
 export default {
   name: 'html',
@@ -17,6 +18,8 @@ export default {
   recognizes: recognizesHtml,
   detect: detectHtmlConfig,
   extractCatalog: extractHtmlCatalog,
+  /** After ingest: does the library's script define every element its manifest lists? */
+  checkRuntime,
 
   createValidator: createHtmlValidator,
   prompts: { buildSystemPrompt, buildUserPrompt, buildFeedbackPrompt },

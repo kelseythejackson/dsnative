@@ -7,6 +7,7 @@
 //   not-a-fragment         <!doctype>, <html>, <head> or <body>: a screen is a fragment
 //   unknown-element        a custom element the catalog doesn't have
 //   disallowed-component   a deprecated element
+//   undefined-element      an element the library's script never defines (a stale build): warning
 //   disallowed-element     <script>, <style>, <link>, <iframe> and the like
 //   raw-html               a native element outside the policy's allow list (div, span, button…)
 //   inline-svg             an <svg> outside a component, or non-drawing elements inside an icon
@@ -244,7 +245,10 @@ export function createHtmlValidator({ catalog, policy: override } = {}) {
             add({ rule: 'unknown-element', message: `<${tag}> is not one of ${index.dsName}'s elements.`, hint: sugg.length ? `Did you mean ${sugg.map(s => `<${s}>`).join(', ')}? If nothing fits, report it as a gap.` : 'If nothing in the catalog fits, leave it out and report it as a gap.' }, at)
           } else if (!comp.allowed) {
             add({ rule: 'disallowed-component', message: `<${tag}> is ${comp.status === 'deprecated' ? 'deprecated' : 'not available for screens'}.` }, at)
-          } else componentsUsed++
+          } else {
+            componentsUsed++
+            if (comp.undefinedAtRuntime) add({ rule: 'undefined-element', severity: 'warning', message: `<${tag}> is in the manifest, but ${index.dsName}'s script never defines it, so it renders as an unknown element.`, hint: 'The library\'s build is probably stale: rebuild it, then re-ingest.' }, at)
+          }
         } else if (!allowedHtml.has(tag)) {
           const words = NATIVE_HINT_WORDS[tag]
           const matches = words?.length ? index.tags.filter(t => words.some(w => t.split('-').slice(1).join('-') === w || t.endsWith(`-${w}`))) : []

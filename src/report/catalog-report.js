@@ -202,6 +202,7 @@ function renderDetail(id) {
     (c.allowed ? '' : '<span class="badge excluded">not used for generation</span>') +
     (c.tag ? '<code class="inline">&lt;' + esc(c.tag) + '&gt;</code>' : '<code class="inline">import { ' + esc(c.exportName) + ' } from \\'' + esc(c.importPath) + '\\'</code>') + '</div>'
   if (c.deprecatedMessage) h += '<p class="issues">Deprecated: ' + esc(c.deprecatedMessage) + '</p>'
+  if (c.undefinedAtRuntime) h += '<p class="issues">The design system\\'s script never defines &lt;' + esc(c.tag || c.id) + '&gt;: it renders as an unknown element. Rebuild the library, then re-ingest.</p>'
   if (c.description) h += '<p>' + esc(c.description) + '</p>'
   if (subs.length) h += '<p class="muted">Subcomponents: ' + subs.map(s => '<a href="#" data-go="' + esc(s.id) + '">' + esc(s.name) + '</a>').join(', ') + '</p>'
 
@@ -275,6 +276,8 @@ function renderQuality() {
     stat(pct(q.propsWithDescription, q.propsTotal), 'props with a description') + stat(pct(q.allowedWithExamples, q.allowedComponents), 'usable components with examples') +
     stat(pct(q.allowedWithCleanExamples, q.allowedComponents), 'with at least one fully on-system example') + stat(q.stories + ' / ' + q.cleanStories, 'stories parsed / fully on-system') +
     stat(q.storyValueMismatchCount, 'story prop values outside the typed variants') + stat(q.tokens, 'tokens') + '</div>'
+  if (q.runtime && !q.runtime.skipped) h += '<h3>Runtime check</h3><p' + (q.runtime.undefined.length ? ' class="issues"' : ' class="muted"') + '>' + esc(C.designSystem.runtime.script) + ' defines ' + q.runtime.defined + ' of the ' + q.runtime.checked + ' elements in the manifest' + (q.runtime.undefined.length ? '. Never defined: ' + q.runtime.undefined.map(t => '<a href="#" data-go="' + esc(t) + '">&lt;' + esc(t) + '&gt;</a>').join(', ') : '.') + '</p>'
+  else if (q.runtime?.skipped) h += '<h3>Runtime check</h3><p class="muted">Skipped: ' + esc(q.runtime.skipped) + '</p>'
   h += '<h3>Components by status</h3><div class="kv">' + Object.entries(q.byStatus).map(([k, v]) => '<span>' + k + ': ' + v + '</span>').join('') + '</div>'
   h += '<h3>Props by kind</h3><div class="kv">' + Object.entries(q.propsByKind).sort((a, b) => b[1] - a[1]).map(([k, v]) => '<span>' + k + ': ' + v + '</span>').join('') + '</div>'
   h += '<h3>Tokens by category</h3><div class="kv">' + Object.entries(q.tokensByCategory).sort((a, b) => b[1] - a[1]).map(([k, v]) => '<span>' + k + ': ' + v + '</span>').join('') + '</div>'

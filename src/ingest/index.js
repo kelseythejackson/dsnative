@@ -186,7 +186,34 @@ export async function buildCatalog(config, { projectRoot = config.baseDir, log =
       buildMs: Date.now() - t0,
     },
   }
+  await checkRuntime(adapter, catalog, { projectRoot, log })
+  catalog.quality.buildMs = Date.now() - t0
   return catalog
+}
+
+// Does the library's script define every element the manifest lists? A manifest built from the
+// source next to a stale browser bundle passes every static check, then renders unknown elements.
+async function checkRuntime(adapter, catalog, { projectRoot, log }) {
+  if (!adapter.checkRuntime) return
+  const q = catalog.quality
+  const result = await adapter.checkRuntime(catalog, projectRoot)
+  q.runtime = result
+  if (result.skipped) {
+    log(`Runtime check skipped: ${result.skipped}`)
+    q.diagnostics.push(`Runtime check skipped: ${result.skipped}`)
+    return
+  }
+  for (const tag of result.undefined) {
+    const c = catalog.components[tag]
+    if (c) c.undefinedAtRuntime = true
+  }
+  const usable = result.undefined.filter(t => catalog.components[t]?.allowed)
+  const script = catalog.designSystem.runtime?.script
+  log(`Runtime check: ${script} defines ${result.defined} of the manifest's ${result.checked} elements${result.undefined.length ? ` (missing: ${result.undefined.map(t => `<${t}>`).join(', ')})` : ''}`)
+  if (usable.length) q.diagnostics.push(`${script} never defines ${usable.map(t => `<${t}>`).join(', ')}, though the manifest lists ${usable.length === 1 ? 'it' : 'them'}: screens using ${usable.length === 1 ? 'it' : 'them'} render unknown elements. Is the bundle stale? Rebuild the library, then re-ingest.`)
+  const others = result.undefined.filter(t => !usable.includes(t))
+  if (others.length) q.diagnostics.push(`${script} never defines ${others.map(t => `<${t}>`).join(', ')} (not used for screens).`)
+  for (const e of result.errors) q.diagnostics.push(`Loading ${script} threw: ${e}`)
 }
 
 function topN(obj, n) {

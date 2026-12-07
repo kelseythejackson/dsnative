@@ -66,6 +66,8 @@ async function main() {
     writeCatalogReport(catalog, reportPath)
     const q = catalog.quality
     console.log(`\nCatalog: ${q.allowedComponents} usable components (${q.components} found), ${q.propsTotal} props, ${q.tokens} tokens`)
+    const missing = (q.runtime?.undefined || []).filter(t => catalog.components[t]?.allowed)
+    if (missing.length) console.log(`\nWarning: the design system's script never defines ${missing.map(t => `<${t}>`).join(', ')}. Screens using ${missing.length === 1 ? 'it' : 'them'} render unknown elements. Rebuild the library, then re-ingest.`)
     console.log(`  ${path.relative(cwd, catalogPath)}\n  ${path.relative(cwd, reportPath)}`)
     return
   }
