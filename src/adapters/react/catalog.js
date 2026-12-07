@@ -4,7 +4,7 @@
 // this into usage statistics, composition rules and the final catalog.
 import path from 'node:path'
 import crypto from 'node:crypto'
-import fg from 'fast-glob'
+import { globFiles } from '../../ingest/files.js'
 import { resolvePackage, findEntryPoints } from '../../ingest/resolve.js'
 import { extractComponents, listExports } from './ingest/components.js'
 import { extractDocgenComponents } from './ingest/docgen.js'
@@ -94,11 +94,11 @@ export async function extractReactCatalog(config, { projectRoot = config.baseDir
     for (const comp of Object.keys(companions)) if (source === comp || source.startsWith(comp + '/')) return 'companion'
     return 'other'
   }
-  const storyFiles = config.stories.length ? fg.sync(config.stories.map(p => p.replace(/\\/g, '/')), { absolute: true, ignore: ['**/node_modules/**'] }) : []
+  const storyFiles = config.stories.length ? globFiles(config.stories, { ignore: ['**/node_modules/**'] }) : []
   const { stories, errors: storyErrors } = extractStories({
     files: storyFiles, lookup, classifySource, escapeHatchProps: config.escapeHatchProps, baseDir: localRoots[0],
   })
-  const docFiles = config.docs.length ? fg.sync(config.docs.map(p => p.replace(/\\/g, '/')), { absolute: true, ignore: ['**/node_modules/**', '**/CHANGELOG.md'] }) : []
+  const docFiles = config.docs.length ? globFiles(config.docs, { ignore: ['**/node_modules/**', '**/CHANGELOG.md'] }) : []
   const docs = extractDocs({ files: docFiles, lookup, classifySource, escapeHatchProps: config.escapeHatchProps, baseDir: localRoots[0] })
   const examples = [...stories, ...docs]
   log(`Parsed ${storyFiles.length} story files -> ${stories.length} stories; ${docs.length} doc snippets`)

@@ -23,7 +23,7 @@ import { writeCatalogReport } from '../src/report/catalog-report.js'
 import { createValidator, formatViolations } from '../src/validate/index.js'
 import { adapterForCatalog } from '../src/adapters/index.js'
 import { createPipeline, loadCatalog, slugify, writeResult } from '../src/pipeline.js'
-import { ensureWorkspace } from '../src/workspace.js'
+import { ensureWorkspace, sameTarget, writeDetectedConfig } from '../src/workspace.js'
 import { workspaceDir, configFile } from '../src/names.js'
 
 const args = process.argv.slice(2)
@@ -36,13 +36,16 @@ const configPath = flags.config ? path.resolve(cwd, flags.config) : configFile(c
 
 function getConfig(target) {
   if (target) {
-    const { config, raw, notes } = detectConfig(target, cwd)
+    const { raw, notes } = detectConfig(target, cwd)
     for (const n of notes) console.log(`  · ${n}`)
-    if (!fs.existsSync(configPath) || flags.force) {
-      const { baseDir, ...toWrite } = raw
-      fs.writeFileSync(configPath, JSON.stringify(toWrite, null, 2) + '\n')
-      console.log(`  · Wrote ${path.relative(cwd, configPath)} (edit it to adjust detection)`)
-      return config
+    const previous = fs.existsSync(configPath) ? JSON.parse(fs.readFileSync(configPath, 'utf8')) : null
+    const projectRoot = path.dirname(configPath)
+    // An existing config is kept for the same target; another target means another design
+    // system, so its settings are detected afresh (the old file is kept as .bak).
+    if (!previous || flags.force || !sameTarget(previous.target, raw.target, projectRoot)) {
+      const written = writeDetectedConfig({ configPath, detected: { raw }, previous, projectRoot })
+      console.log(`  · Wrote ${path.relative(cwd, configPath)} (edit it to adjust detection)${written.replaced ? `. It was for ${written.replaced}; the old one is in ${path.basename(configPath)}.bak` : ''}`)
+      return loadConfig(configPath)
     }
     console.log(`  · Using existing ${path.relative(cwd, configPath)} (pass --force to re-detect)`)
   }

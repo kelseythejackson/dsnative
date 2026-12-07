@@ -15,6 +15,21 @@ when a folder has no `.dsnative/` or `dsnative.config.json`, dsnative uses its `
 Status: **all four stages are done**: catalog, validator, generation loop with eval, and the
 preview studio.
 
+## Install
+
+In the app that uses your design system:
+
+```sh
+npm install --save-dev dsnative
+npx playwright-core install chromium-headless-shell   # once: the browser used for render checks
+npx dsnative run <design-system-package> "A billing page with past invoices"
+```
+
+dsnative reads the design system from your project's `node_modules` (or a folder path) and
+renders screens with your project's own copy of React, so a React design system needs `react`,
+`react-dom` and `@types/react` installed, as it would anyway. A web component library needs
+nothing else. Generation needs Claude API credentials: `ANTHROPIC_API_KEY`, or `ant auth login`.
+
 ## One command
 
 ```sh
@@ -55,7 +70,7 @@ node bin/dsnative.js validate screen.jsx   # exit code 2 when there are errors
 node bin/dsnative.js ingest <package-name-or-path>
 ```
 
-`ingest` detects settings and writes `dsnative.config.json`, which you can edit. It works with:
+`ingest` detects settings and writes `dsnative.config.json`, which you can edit. Running it again for the same design system keeps your edits (`--force` re-detects, still keeping them); pointing it at a different one detects that one afresh and keeps the old file as `dsnative.config.json.bak`. It works with:
 
 - an installed npm package (`@acme/ds`), or a package or repo directory. A repo checkout
   without built types borrows declarations from the installed package of the same name.
@@ -281,3 +296,17 @@ Every key is optional; edits apply to `dsnative validate` without re-ingesting.
 | `allowStoryPropsOnOpenTypes` | `true` | on components whose types accept any prop (Primer's `Stack.Item`), props the library's stories use are allowed (`grow`); CSS-like names (`marginTop`) are not |
 | `propOverrides` | `{}` | extra props per component id, e.g. `{ "Stack.Item": ["grow"] }`; also silences type errors about them |
 | `includeExperimental` / `includeDeprecated` | `true` / `false` | |
+
+## Releasing
+
+The package holds only `bin/`, `src/`, the README and the license (`files` in package.json);
+React and Primer are dev dependencies used by the tests and the Primer scripts.
+
+```sh
+npm test
+npm pack --dry-run          # check the file list
+npm publish                 # the first release goes out as 0.1.0
+npm version patch           # later releases: bumps the version, commits and tags it
+npm publish
+```
+

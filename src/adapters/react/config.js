@@ -66,7 +66,7 @@ export function detectReactConfig(target, projectRoot = process.cwd()) {
   cfg.docs = docs.length ? [path.join(path.relative(projectRoot, resolved.pkgDir) || '.', '**/*.{md,mdx}')] : []
 
   // Tokens: own files first, then token packages among dependencies.
-  const tokenFiles = findTokenFilesIn(resolved.pkgDir).filter(f => !f.includes(`${path.sep}node_modules${path.sep}`))
+  const tokenFiles = findTokenFilesIn(resolved.pkgDir).filter(f => !path.relative(resolved.pkgDir, f).split(path.sep).includes('node_modules'))
   const deps = Object.keys({ ...(resolved.pkg.dependencies || {}), ...(resolved.pkg.peerDependencies || {}) })
   const typesPkg = cfg.typesFrom ? resolvePackage(cfg.typesFrom, projectRoot) : resolved
   const allDeps = new Set([...deps, ...Object.keys(typesPkg.pkg.dependencies || {})])

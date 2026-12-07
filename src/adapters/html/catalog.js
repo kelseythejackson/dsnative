@@ -4,7 +4,7 @@
 // the elements (script and stylesheets). The shared builder (src/ingest/index.js) does the rest.
 import fs from 'node:fs'
 import path from 'node:path'
-import fg from 'fast-glob'
+import { globFiles } from '../../ingest/files.js'
 import { resolvePackage } from '../../ingest/resolve.js'
 import { readTypeAliases } from './types.js'
 import { readManifest, GLOBAL_ATTRIBUTES } from './manifest.js'
@@ -48,7 +48,7 @@ export async function extractHtmlCatalog(config, { projectRoot = config.baseDir,
   const diagnostics = []
 
   // 1. Components from the manifest, attribute types through the declarations.
-  const dtsFiles = (config.types || []).length ? fg.sync(config.types.map(p => abs(p).replace(/\\/g, '/')), { absolute: true, ignore: ['**/node_modules/**'] }) : []
+  const dtsFiles = (config.types || []).length ? globFiles(config.types.map(abs), { ignore: ['**/node_modules/**'] }) : []
   const aliases = readTypeAliases(dtsFiles)
   const manifestPath = abs(config.manifest)
   const { components, tags, schemaVersion, diagnostics: manifestDiagnostics } = readManifest(manifestPath, aliases)

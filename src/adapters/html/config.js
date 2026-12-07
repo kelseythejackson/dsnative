@@ -84,7 +84,7 @@ export function detectHtmlConfig(target, projectRoot = process.cwd()) {
 
   // Tokens: a tokens stylesheet the package exports, else token-like CSS in the source.
   let tokenFiles = exportedCss(pkgDir, pkg, /token/i)
-  if (!tokenFiles.length) tokenFiles = findTokenFilesIn(pkgDir).filter(f => !/[\\/](node_modules|dist)[\\/]/.test(f))
+  if (!tokenFiles.length) tokenFiles = findTokenFilesIn(pkgDir).filter(f => !/(^|[\\/])(node_modules|dist)[\\/]/.test(path.relative(pkgDir, f)))
   cfg.tokens = tokenFiles.map(rel)
   notes.push(`Token sources: ${tokenFiles.length} files.`)
 

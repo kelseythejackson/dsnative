@@ -4,7 +4,7 @@
 // tokens and the quality summary all work on the adapter's generic shape.
 import fs from 'node:fs'
 import path from 'node:path'
-import fg from 'fast-glob'
+import { globFiles } from './files.js'
 import { extractTokens } from './tokens.js'
 import { adapterForConfig } from '../adapters/index.js'
 
@@ -144,7 +144,7 @@ export async function buildCatalog(config, { projectRoot = config.baseDir, log =
   const exampleList = examples.filter(e => referenced.has(e.id)).map(({ elements, ...rest }) => rest)
 
   // 5. Tokens
-  const tokenFiles = config.tokens.length ? fg.sync(config.tokens.map(p => p.replace(/\\/g, '/')), { absolute: true, ignore: config.tokensExclude }) : []
+  const tokenFiles = config.tokens.length ? globFiles(config.tokens, { ignore: config.tokensExclude }) : []
   const tokenResult = extractTokens({ files: tokenFiles, defaultTheme: config.defaultTheme })
   log(`Extracted ${tokenResult.tokens.length} tokens from ${tokenFiles.length} files`)
 
