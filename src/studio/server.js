@@ -31,7 +31,7 @@ export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400,
     return { hash, buildErrors: b.errors }
   }
 
-  // Only files inside .dsgen may be read through the API.
+  // Only files inside .dsnative may be read through the API.
   function readJsonInside(rel) {
     const abs = path.resolve(outDir, rel)
     if (!abs.startsWith(path.resolve(outDir) + path.sep) || !abs.endsWith('.json') || !fs.existsSync(abs)) return null
@@ -204,11 +204,11 @@ function previewHtml(hash, b, studioOrigin) {
 <link rel="stylesheet" href="/preview/${hash}.css"></head>
 <body>${b.body || '<div id="root"></div>'}
 <script>
-window.__dsgen = { errors: [] }
-addEventListener('error', e => window.__dsgen.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
-addEventListener('unhandledrejection', e => window.__dsgen.errors.push({ kind: 'unhandled-rejection', message: String(e.reason && e.reason.message || e.reason) }))
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+addEventListener('unhandledrejection', e => window.__dsnative.errors.push({ kind: 'unhandled-rejection', message: String(e.reason && e.reason.message || e.reason) }))
 let last = -1
-setInterval(() => { const n = window.__dsgen.errors.length; if (n !== last) { last = n; parent.postMessage({ type: 'dsgen-preview', errors: window.__dsgen.errors }, ${JSON.stringify(studioOrigin)}) } }, 300)
+setInterval(() => { const n = window.__dsnative.errors.length; if (n !== last) { last = n; parent.postMessage({ type: 'dsnative-preview', errors: window.__dsnative.errors }, ${JSON.stringify(studioOrigin)}) } }, 300)
 </script>
 <script src="/preview/${hash}.js"></script>
 </body></html>`

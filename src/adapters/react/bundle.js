@@ -48,8 +48,8 @@ function entrySource(providers, { mountId = 'root', hooks = true } = {}) {
 import * as React from 'react'
 import { createRoot } from 'react-dom/client'
 ${imports.join('\n')}
-import Screen from 'dsgen:screen'
-const report = (kind, error) => { const r = (window.__dsgen ||= { errors: [] }); r.errors.push({ kind, message: String(error && error.message || error), stack: String(error && error.stack || '').split('\\n').slice(0, 6).join('\\n') }) }
+import Screen from 'dsnative:screen'
+const report = (kind, error) => { const r = (window.__dsnative ||= { errors: [] }); r.errors.push({ kind, message: String(error && error.message || error), stack: String(error && error.stack || '').split('\\n').slice(0, 6).join('\\n') }) }
 ${hooks ? '' : '/* no hooks */'}
 const root = createRoot(document.getElementById(${JSON.stringify(mountId)}), {
   onUncaughtError: e => report('uncaught', e),
@@ -57,8 +57,8 @@ const root = createRoot(document.getElementById(${JSON.stringify(mountId)}), {
   onRecoverableError: e => report('recoverable', e),
 })
 root.render(${open}<Screen />${close})
-window.__dsgen ||= { errors: [] }
-window.__dsgen.mounted = true
+window.__dsnative ||= { errors: [] }
+window.__dsnative.mounted = true
 `
 }
 
@@ -70,22 +70,22 @@ export async function bundleScreen(code, { catalog, projectRoot = process.cwd(),
   const provs = pickProviders(catalog, providers)
   const allowed = allowedImports(catalog)
   const screenPlugin = {
-    name: 'dsgen-screen',
+    name: 'dsnative-screen',
     setup(build) {
-      build.onResolve({ filter: /^dsgen:screen$/ }, () => ({ path: 'screen', namespace: 'dsgen' }))
-      build.onResolve({ filter: /.*/, namespace: 'dsgen' }, args => {
+      build.onResolve({ filter: /^dsnative:screen$/ }, () => ({ path: 'screen', namespace: 'dsnative' }))
+      build.onResolve({ filter: /.*/, namespace: 'dsnative' }, args => {
         if (allowed.has(args.path)) return undefined // resolved normally from projectRoot
         return { errors: [{ text: `Import '${args.path}' is outside the catalog and was not bundled.` }] }
       })
-      build.onLoad({ filter: /.*/, namespace: 'dsgen' }, () => ({ contents: code, loader: lang === 'tsx' ? 'tsx' : 'jsx', resolveDir: projectRoot }))
+      build.onLoad({ filter: /.*/, namespace: 'dsnative' }, () => ({ contents: code, loader: lang === 'tsx' ? 'tsx' : 'jsx', resolveDir: projectRoot }))
     },
   }
   try {
     const result = await esbuild.build({
-      stdin: { contents: entrySource(provs), loader: 'jsx', resolveDir: projectRoot, sourcefile: 'dsgen-entry.jsx' },
+      stdin: { contents: entrySource(provs), loader: 'jsx', resolveDir: projectRoot, sourcefile: 'dsnative-entry.jsx' },
       bundle: true,
       write: false,
-      outdir: path.join(projectRoot, '.dsgen', 'out'),
+      outdir: path.join(projectRoot, '.dsnative', 'out'),
       format: 'iife',
       platform: 'browser',
       jsx: 'automatic',
@@ -123,9 +123,9 @@ import * as React from 'react'
 import { createRoot } from 'react-dom/client'
 ${imports.join('\n')}
 const screens = {
-${list.map(s => `  ${JSON.stringify(s.id)}: () => import(${JSON.stringify('dsgen:screen/' + s.id)}),`).join('\n')}
+${list.map(s => `  ${JSON.stringify(s.id)}: () => import(${JSON.stringify('dsnative:screen/' + s.id)}),`).join('\n')}
 }
-const report = (kind, error) => { const r = (window.__dsgen ||= { errors: [] }); r.errors.push({ kind, message: String(error && error.message || error) }) }
+const report = (kind, error) => { const r = (window.__dsnative ||= { errors: [] }); r.errors.push({ kind, message: String(error && error.message || error) }) }
 const load = screens[document.documentElement.dataset.screen]
 if (!load) report('missing', 'No such screen in this bundle.')
 else load().then(m => {
@@ -135,16 +135,16 @@ else load().then(m => {
 }, e => report('uncaught', e))
 `
     const plugin = {
-      name: 'dsgen-screens',
+      name: 'dsnative-screens',
       setup(b) {
-        b.onResolve({ filter: /^dsgen:screen\// }, args => ({ path: args.path.slice('dsgen:screen/'.length), namespace: 'dsgen' }))
-        b.onResolve({ filter: /.*/, namespace: 'dsgen' }, args => (allowed.has(args.path) ? undefined : { errors: [{ text: `Import '${args.path}' is outside the catalog and was not bundled.` }] }))
-        b.onLoad({ filter: /.*/, namespace: 'dsgen' }, args => { const s = byId.get(args.path); return { contents: s.code, loader: s.lang === 'tsx' ? 'tsx' : 'jsx', resolveDir: projectRoot } })
+        b.onResolve({ filter: /^dsnative:screen\// }, args => ({ path: args.path.slice('dsnative:screen/'.length), namespace: 'dsnative' }))
+        b.onResolve({ filter: /.*/, namespace: 'dsnative' }, args => (allowed.has(args.path) ? undefined : { errors: [{ text: `Import '${args.path}' is outside the catalog and was not bundled.` }] }))
+        b.onLoad({ filter: /.*/, namespace: 'dsnative' }, args => { const s = byId.get(args.path); return { contents: s.code, loader: s.lang === 'tsx' ? 'tsx' : 'jsx', resolveDir: projectRoot } })
       },
     }
     const result = await esbuild.build({
-      stdin: { contents: entry, loader: 'jsx', resolveDir: projectRoot, sourcefile: 'dsgen-gallery.jsx' },
-      bundle: true, write: false, outdir: path.join(projectRoot, '.dsgen', 'out'), format: 'iife', platform: 'browser',
+      stdin: { contents: entry, loader: 'jsx', resolveDir: projectRoot, sourcefile: 'dsnative-gallery.jsx' },
+      bundle: true, write: false, outdir: path.join(projectRoot, '.dsnative', 'out'), format: 'iife', platform: 'browser',
       jsx: 'automatic', minify: true, legalComments: 'none', logLevel: 'silent',
       define: { 'process.env.NODE_ENV': '"production"' },
       loader: { '.css': 'css', '.svg': 'dataurl', '.png': 'dataurl', '.woff': 'dataurl', '.woff2': 'dataurl' },

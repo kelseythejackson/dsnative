@@ -4,7 +4,7 @@
     {
       "name": "studio",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["bin/dsgen.js", "studio", "vendor/primer-react/packages/react", "--no-open", "--port=4400"],
+      "runtimeArgs": ["bin/dsnative.js", "studio", "vendor/primer-react/packages/react", "--no-open", "--port=4400"],
       "port": 4400
     }
   ]

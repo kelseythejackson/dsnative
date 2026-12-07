@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>dsgen studio</title>
+<title>dsnative studio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono&family=Instrument+Sans:wght@500;600&family=Manrope:wght@400;600;700&display=swap">
 <script>
   // Theme: saved choice wins, otherwise follow the OS.
-  (() => { const t = localStorage.getItem('dsgen-theme'); if (t) document.documentElement.dataset.theme = t })()
+  (() => { const t = localStorage.getItem('dsnative-theme'); if (t) document.documentElement.dataset.theme = t })()
 </script>
 <style>
-  /* dsgen / Soft Studio tokens (Figma: DSGen, collection "dsgen / Soft Studio") */
+  /* dsnative / Soft Studio tokens (Figma: DSGen, collection "dsgen / Soft Studio") */
   :root {
     color-scheme: light;
     --board: #ECE8FC; --bg: #F6F4FF; --surface: #FFFFFF; --surface2: #EFEBFF;
@@ -217,7 +217,7 @@
 </head>
 <body>
 <header>
-  <div class="brand">dsgen</div>
+  <div class="brand">dsnative</div>
   <div class="ds" id="ds">Loading…</div>
   <div class="spacer"></div>
   <div class="pill" id="model"></div>
@@ -252,7 +252,7 @@ const EXAMPLES = [
 $('#theme').onclick = () => {
   const dark = getComputedStyle(document.documentElement).colorScheme === 'dark'
   const next = dark ? 'light' : 'dark'
-  document.documentElement.dataset.theme = next; localStorage.setItem('dsgen-theme', next)
+  document.documentElement.dataset.theme = next; localStorage.setItem('dsnative-theme', next)
 }
 
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 1600) }
@@ -283,7 +283,7 @@ function renderList() {
       <button class="item ${state.evalData?.stamp === x.stamp ? 'on' : ''}" data-stamp="${esc(x.stamp)}">
         <div class="t">${esc(x.stamp.replace('T', ' ').replace(/-(\d\d)-(\d\d)$/, ':$1:$2'))}</div>
         <div class="m">${x.summary.complianceAfterRetries.count}/${x.summary.cases} compliant · ${x.summary.renders.count}/${x.summary.renders.of} render · $${x.summary.costUsd}</div>
-      </button>`).join('') : '<div class="empty">No eval runs yet. Run: dsgen eval evals/&lt;file&gt;.json</div>'
+      </button>`).join('') : '<div class="empty">No eval runs yet. Run: dsnative eval evals/&lt;file&gt;.json</div>'
   }
 }
 
@@ -478,7 +478,7 @@ function showRuntime() {
 }
 window.addEventListener('message', e => {
   // Only the preview frame may report; the sandboxed frame's origin is the string "null".
-  if (e.source !== $('#frame')?.contentWindow || e.data?.type !== 'dsgen-preview') return
+  if (e.source !== $('#frame')?.contentWindow || e.data?.type !== 'dsnative-preview') return
   state.runtimeErrors = e.data.errors || []
   showRuntime()
 })
@@ -537,7 +537,7 @@ async function generate() {
 }
 
 function evalView(d) {
-  if (!d) return '<div class="welcome"><h2>No eval runs yet</h2>Run <code>dsgen eval evals/primer.json</code> to create one.</div>'
+  if (!d) return '<div class="welcome"><h2>No eval runs yet</h2>Run <code>dsnative eval evals/primer.json</code> to create one.</div>'
   const s = d.summary
   const tile = (lbl, val, sub) => `<div class="tile"><div class="lbl">${lbl}</div><div class="val">${val}</div><div class="sub">${sub}</div></div>`
   const yn = b => b === null || b === undefined ? '<span class="na">–</span>' : b ? '<span class="y">yes</span>' : '<span class="no">no</span>'

@@ -1,4 +1,4 @@
-// The React adapter: everything dsgen does that depends on the design system being a React
+// The React adapter: everything dsnative does that depends on the design system being a React
 // library. The shared core (catalog builder, generation loop, studio, eval) calls only these.
 import { REACT_DEFAULTS, detectReactConfig } from './config.js'
 import { extractReactCatalog } from './catalog.js'

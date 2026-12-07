@@ -1,18 +1,21 @@
 #!/bin/sh
 # Build the gallery from eval folders and commit it to the local gh-pages branch, ready to push.
 #   sh scripts/publish-gallery.sh <eval-folder>...
-# The branch is checked out in a worktree under .dsgen/ (ignored), so your working tree and
+# The branch is checked out in a worktree under .dsnative/ (ignored; or wherever it already is), so your working tree and
 # current branch are untouched. Nothing is pushed: the script prints the push command.
 set -e
 [ $# -gt 0 ] || { echo "Usage: sh scripts/publish-gallery.sh <eval-folder>..." >&2; exit 1; }
 repo="$(cd "$(dirname "$0")/.." && pwd)"
-site="$repo/.dsgen/gh-pages"
+site="$repo/.dsnative/gh-pages"
 
 # Absolute eval paths, before changing directory.
 dirs=""
 for d in "$@"; do dirs="$dirs $(cd "$d" && pwd)"; done
 
 cd "$repo"
+# Reuse the worktree that already has gh-pages (an older one may sit under .dsgen/).
+existing=$(git worktree list --porcelain | awk '/^worktree /{w=substr($0,10)} /^branch refs\/heads\/gh-pages$/{print w}')
+[ -n "$existing" ] && site="$existing"
 if [ ! -d "$site" ]; then
   if git show-ref --verify --quiet refs/heads/gh-pages; then
     git worktree add "$site" gh-pages
@@ -26,7 +29,7 @@ fi
 # Start from an empty tree each time so removed screens don't linger.
 find "$site" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
 # shellcheck disable=SC2086
-node "$repo/bin/dsgen.js" gallery $dirs --to="$site" >/dev/null
+node "$repo/bin/dsnative.js" gallery $dirs --to="$site" >/dev/null
 touch "$site/.nojekyll" # serve files as they are, no Jekyll build
 
 git -C "$site" add -A

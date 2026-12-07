@@ -43,7 +43,7 @@ const NATIVE_HINT_WORDS = {
 }
 const POLICY_KEYS = ['allowedHtmlElements', 'escapeHatchAttributes', 'inlineSvgIcons', 'propOverrides', 'allowedClasses', 'includeExperimental', 'includeDeprecated']
 
-/** The catalog's policy with any overrides from dsgen.config.json (which may hold other keys too). */
+/** The catalog's policy with any overrides from dsnative.config.json (which may hold other keys too). */
 export function resolveHtmlPolicy(catalog, override = {}) {
   const policy = { allowedHtmlElements: [], escapeHatchAttributes: ['style'], inlineSvgIcons: false, propOverrides: {}, allowedClasses: [], ...catalog.policy }
   for (const k of POLICY_KEYS) if (override?.[k] !== undefined) policy[k] = override[k]

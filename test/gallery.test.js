@@ -12,6 +12,7 @@ import { ensureWorkspace } from '../src/workspace.js'
 import { runEval } from '../src/eval.js'
 import { buildGallery, caseTitle, slugFor, locateEval } from '../src/gallery/index.js'
 import { closeBrowser } from '../src/render/browser.js'
+import { chromiumPath } from '../src/names.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const acme = path.join(root, 'test/fixtures/acme-ds')
@@ -31,7 +32,7 @@ const byPrompt = table => async ({ messages }) => {
 }
 
 async function evalIn(dir, target, cases, callModel) {
-  const ws = await ensureWorkspace({ target, cwd: dir, outDir: path.join(dir, '.dsgen'), configPath: path.join(dir, 'dsgen.config.json') })
+  const ws = await ensureWorkspace({ target, cwd: dir, outDir: path.join(dir, '.dsnative'), configPath: path.join(dir, 'dsnative.config.json') })
   const outDir = path.join(ws.outDir, 'eval', '2026-12-07T10-00-00')
   fs.mkdirSync(outDir, { recursive: true })
   await runEval({ cases, catalog: ws.catalog, projectRoot: ws.projectRoot, outDir, policy: ws.policy, maxRetries: 1, concurrency: 1, callModel })
@@ -39,7 +40,7 @@ async function evalIn(dir, target, cases, callModel) {
 }
 
 before(async () => {
-  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dsgen-gallery-'))
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dsnative-gallery-'))
   // React workspace: the bundler resolves packages from the project root.
   const r = path.join(tmp, 'react')
   fs.mkdirSync(path.join(r, 'node_modules/@acme'), { recursive: true })
@@ -120,13 +121,13 @@ test('gallery: frames render over HTTP', async () => {
     res.end(fs.readFileSync(p))
   }).listen(0, '127.0.0.1')
   await new Promise(r => server.once('listening', r))
-  const browser = await chromium.launch({ executablePath: process.env.DSGEN_CHROMIUM_PATH || undefined })
+  const browser = await chromium.launch({ executablePath: chromiumPath() })
   try {
     const base = `http://127.0.0.1:${server.address().port}`
     const page = await browser.newPage()
     await page.goto(`${base}/frames/acme-ds/save-panel.html`)
     await page.waitForFunction(() => document.getElementById('root').textContent.includes('Save'))
-    assert.deepEqual(await page.evaluate(() => window.__dsgen.errors), [])
+    assert.deepEqual(await page.evaluate(() => window.__dsnative.errors), [])
     await page.goto(`${base}/frames/acme-wc/plan-picker.html`)
     assert.equal(await page.evaluate(() => !!document.querySelector('x-tabs').shadowRoot), true)
     // The page itself: picks a case from the hash and shows its frame.

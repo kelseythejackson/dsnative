@@ -19,7 +19,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 let cat, tmp
 before(async () => {
   cat = await buildCatalog(detectConfig('test/fixtures/wc-ds', root).config, { projectRoot: root })
-  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dsgen-html-'))
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dsnative-html-'))
 })
 after(async () => { await closeBrowser(); fs.rmSync(tmp, { recursive: true, force: true }) })
 

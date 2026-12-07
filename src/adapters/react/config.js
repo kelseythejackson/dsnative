@@ -1,6 +1,6 @@
 // React config detection: type declarations (or JS sources for react-docgen), Storybook stories
 // and docs next to the source, token files, and companion packages such as icon sets. Also the
-// React policy defaults that dsgen.config.json can override.
+// React policy defaults that dsnative.config.json can override.
 import fs from 'node:fs'
 import path from 'node:path'
 import fg from 'fast-glob'

@@ -1,12 +1,13 @@
 // Headless Chromium for render checks, shared by every framework adapter. An adapter turns a
 // screen into page markup plus scripts (a React bundle, or a design system's elements and an
 // HTML fragment); this runs them and reports uncaught errors, console errors, errors the page
-// recorded in window.__dsgen.errors, and whether anything was rendered at all.
+// recorded in window.__dsnative.errors, and whether anything was rendered at all.
 //
 // The screen runs in a real browser page, not in Node: generated or edited code has no route to
 // the file system, the environment or child processes. Every network request from the page is
 // refused, and a render that does not finish in time (an endless loop) is cut off.
 import { chromium } from 'playwright-core'
+import { chromiumPath } from '../names.js'
 
 // Console errors that say nothing about the generated code.
 const IGNORED_CONSOLE = [/act\(\.\.\.\)/, /Failed to load resource/, /Download the React DevTools/]
@@ -19,11 +20,11 @@ let active = 0
 async function getBrowser() {
   clearTimeout(idleTimer)
   if (!browserPromise) {
-    const executablePath = process.env.DSGEN_CHROMIUM_PATH || undefined
+    const executablePath = chromiumPath()
     browserPromise = chromium.launch({ headless: true, executablePath }).catch(e => {
       browserPromise = null
       const hint = /Executable doesn't exist|browserType\.launch/.test(e.message)
-        ? 'Headless Chromium is not installed. Run: npx playwright-core install chromium-headless-shell (or set DSGEN_CHROMIUM_PATH).'
+        ? 'Headless Chromium is not installed. Run: npx playwright-core install chromium-headless-shell (or set DSNATIVE_CHROMIUM_PATH).'
         : e.message
       throw new Error(hint)
     })
@@ -85,7 +86,7 @@ export async function renderInBrowser({ body = '<div id="root"></div>', scripts 
       return page.evaluate(id => {
         const root = document.getElementById(id)
         return {
-          reported: (window.__dsgen && window.__dsgen.errors) || [],
+          reported: (window.__dsnative && window.__dsnative.errors) || [],
           htmlLength: root ? root.innerHTML.length : 0,
           text: (root ? root.textContent || '' : '').replace(/\s+/g, ' ').trim(),
         }

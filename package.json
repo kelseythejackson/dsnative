@@ -1,5 +1,5 @@
 {
-  "name": "dsgen",
+  "name": "dsnative",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -7,20 +7,20 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/kelseythejackson/dsgen.git"
+    "url": "git+https://github.com/kelseythejackson/dsnative.git"
   },
-  "homepage": "https://github.com/kelseythejackson/dsgen#readme",
-  "bugs": "https://github.com/kelseythejackson/dsgen/issues",
+  "homepage": "https://github.com/kelseythejackson/dsnative#readme",
+  "bugs": "https://github.com/kelseythejackson/dsnative/issues",
   "bin": {
-    "dsgen": "./bin/dsgen.js"
+    "dsnative": "./bin/dsnative.js"
   },
   "scripts": {
     "test": "node --test \"test/*.test.js\"",
     "setup:primer": "sh scripts/fetch-primer.sh",
-    "ingest:primer": "node bin/dsgen.js ingest vendor/primer-react/packages/react",
+    "ingest:primer": "node bin/dsnative.js ingest vendor/primer-react/packages/react",
     "verify:primer": "node scripts/compare-primer-oracle.js",
     "verify:stories": "node scripts/validate-stories.js vendor/primer-react/packages/react --types",
-    "start": "node bin/dsgen.js studio vendor/primer-react/packages/react"
+    "start": "node bin/dsnative.js studio vendor/primer-react/packages/react"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

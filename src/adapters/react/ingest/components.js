@@ -309,7 +309,7 @@ export function extractComponents({ pkgDir, entries }) {
   const candidates = collectCandidates(base, typed)
 
   // Build one probe file that asks the checker about every candidate.
-  const probePath = path.join(pkgDir, '__dsgen_probe__.tsx')
+  const probePath = path.join(pkgDir, '__dsnative_probe__.tsx')
   const lines = [`import type * as React from 'react'`, `type HTML_GLOBAL = React.HTMLAttributes<HTMLElement>`]
   const probes = []
   // Prefer stable entry points; skip re-exports of a component already seen elsewhere.
@@ -433,7 +433,7 @@ export function extractComponents({ pkgDir, entries }) {
 
 /** Global HTML attribute names (incl. ARIA and event handlers) from @types/react. */
 export function htmlGlobalAttributes(dir) {
-  const probePath = path.join(dir, '__dsgen_html_probe__.tsx')
+  const probePath = path.join(dir, '__dsnative_html_probe__.tsx')
   const program = createProgram([], { [probePath]: `import type * as React from 'react'\ntype HTML_GLOBAL = React.HTMLAttributes<HTMLElement>` })
   const checker = program.getTypeChecker()
   const sf = program.getSourceFile(probePath)

@@ -2,6 +2,7 @@
 import { test, before } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
@@ -49,8 +50,7 @@ test('primer: composition, examples, companions, tokens', { skip: !available }, 
 })
 
 test('primer: agrees with Primer\'s own docs metadata', { skip: !available }, () => {
-  const tmp = path.join(root, '.dsgen', 'catalog.test.json')
-  fs.mkdirSync(path.dirname(tmp), { recursive: true })
+  const tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'dsnative-primer-')), 'catalog.json')
   fs.writeFileSync(tmp, JSON.stringify(cat))
   const out = execFileSync('node', ['scripts/compare-primer-oracle.js', tmp], { cwd: root, encoding: 'utf8' })
   fs.unlinkSync(tmp)

@@ -7,6 +7,7 @@ import { detectConfig, loadConfig } from './config.js'
 import { buildCatalog, writeCatalog, SCHEMA_VERSION } from './ingest/index.js'
 import { writeCatalogReport } from './report/catalog-report.js'
 import { resolvePackage } from './ingest/resolve.js'
+import { workspaceDir, configFile } from './names.js'
 
 export function staleReason({ catalogPath, configPath, config, projectRoot }) {
   if (!fs.existsSync(catalogPath)) return 'no catalog yet'
@@ -29,11 +30,11 @@ export function staleReason({ catalogPath, configPath, config, projectRoot }) {
  * ensureWorkspace({ target, cwd, outDir, configPath, force, log })
  * -> { catalog, catalogPath, policy, projectRoot, rebuilt }
  */
-export async function ensureWorkspace({ target, cwd = process.cwd(), outDir = path.join(cwd, '.dsgen'), configPath = path.join(cwd, 'dsgen.config.json'), force = false, log = () => {} }) {
+export async function ensureWorkspace({ target, cwd = process.cwd(), outDir = workspaceDir(cwd), configPath = configFile(cwd), force = false, log = () => {} }) {
   const projectRoot = path.dirname(configPath)
   let raw = fs.existsSync(configPath) ? JSON.parse(fs.readFileSync(configPath, 'utf8')) : null
   if (!raw || (target && raw.target !== target) || force) {
-    if (!target) throw new Error('No dsgen.config.json here. Pass the design system to use: a package name or path.')
+    if (!target) throw new Error('No dsnative.config.json here. Pass the design system to use: a package name or path.')
     log(`Detecting settings for ${target}…`)
     const detected = detectConfig(target, projectRoot)
     for (const n of detected.notes) log(`  · ${n}`)

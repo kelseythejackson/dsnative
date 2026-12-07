@@ -8,7 +8,7 @@ import { renderHeadless, closeBrowser } from './render/headless.js'
 import { adapterForCatalog } from './adapters/index.js'
 
 export function loadCatalog(catalogPath) {
-  if (!fs.existsSync(catalogPath)) throw new Error(`No catalog at ${catalogPath}. Run: dsgen ingest <package-or-path>`)
+  if (!fs.existsSync(catalogPath)) throw new Error(`No catalog at ${catalogPath}. Run: dsnative ingest <package-or-path>`)
   return JSON.parse(fs.readFileSync(catalogPath, 'utf8'))
 }
 

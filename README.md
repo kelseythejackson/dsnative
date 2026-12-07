@@ -1,12 +1,16 @@
-# dsgen
+# dsnative
 
-[![CI](https://github.com/kelseythejackson/dsgen/actions/workflows/ci.yml/badge.svg)](https://github.com/kelseythejackson/dsgen/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![CI](https://github.com/kelseythejackson/dsnative/actions/workflows/ci.yml/badge.svg)](https://github.com/kelseythejackson/dsnative/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 A design-system-native UI generator. It builds a machine-readable catalog of a React
 design system (components, props, variants, composition rules, usage examples and
 tokens), generates React screens from a description using only that catalog, checks every
 answer statically and by rendering it, reports what the system lacks as gaps, and shows the
 rendered screen next to its code.
+
+dsnative was called dsgen until December 2026. Workspaces made before the rename keep working:
+when a folder has no `.dsnative/` or `dsnative.config.json`, dsnative uses its `.dsgen/` and
+`dsgen.config.json`, and `DSGEN_CHROMIUM_PATH` still works in place of `DSNATIVE_CHROMIUM_PATH`.
 
 Status: **all four stages are done**: catalog, validator, generation loop with eval, and the
 preview studio.
@@ -15,11 +19,11 @@ preview studio.
 
 ```sh
 ant auth login                       # or set ANTHROPIC_API_KEY
-node bin/dsgen.js run vendor/primer-react/packages/react "A billing page with past invoices"
+node bin/dsnative.js run vendor/primer-react/packages/react "A billing page with past invoices"
 ```
 
 `run` builds or refreshes the catalog when needed (missing, built for another target, older
-than `dsgen.config.json`, or the installed version changed), generates, validates, renders,
+than `dsnative.config.json`, or the installed version changed), generates, validates, renders,
 prints the result and opens it in the studio: the live screen beside its code, with violations,
 gaps and every attempt. `--no-studio` only prints; `--tsx` writes TSX.
 
@@ -37,21 +41,21 @@ earlier screens and eval runs.
 npm install
 npx playwright-core install chromium-headless-shell   # once: the browser used for render checks
 npm run setup:primer      # clone Primer's source (for stories) at the installed version
-npm run ingest:primer     # writes .dsgen/catalog.json and .dsgen/catalog.html
+npm run ingest:primer     # writes .dsnative/catalog.json and .dsnative/catalog.html
 npm run verify:primer     # compare against Primer's own docs metadata
 npm run verify:stories    # run the validator over Primer's own stories
 npm test
 
-node bin/dsgen.js validate screen.jsx   # exit code 2 when there are errors
+node bin/dsnative.js validate screen.jsx   # exit code 2 when there are errors
 ```
 
 ## Point it at any design system
 
 ```sh
-node bin/dsgen.js ingest <package-name-or-path>
+node bin/dsnative.js ingest <package-name-or-path>
 ```
 
-`ingest` detects settings and writes `dsgen.config.json`, which you can edit. It works with:
+`ingest` detects settings and writes `dsnative.config.json`, which you can edit. It works with:
 
 - an installed npm package (`@acme/ds`), or a package or repo directory. A repo checkout
   without built types borrows declarations from the installed package of the same name.
@@ -66,7 +70,7 @@ with different conventions, and the tests run against both of them and against P
 
 ## Architecture
 
-dsgen is one engine with a framework adapter per kind of design system. The adapter supplies
+dsnative is one engine with a framework adapter per kind of design system. The adapter supplies
 what depends on the framework; the core is shared.
 
 | Shared core | Framework adapter (`src/adapters/<name>/`) |
@@ -116,8 +120,8 @@ page's font get a plain system font, standing in for the app's own page styles.
 Needs Claude API credentials: `ant auth login` (or `ANTHROPIC_API_KEY`).
 
 ```sh
-node bin/dsgen.js generate "A repository settings page with a danger zone"   # add --tsx for TSX
-node bin/dsgen.js eval evals/primer.json                                     # 18 cases, full report
+node bin/dsnative.js generate "A repository settings page with a danger zone"   # add --tsx for TSX
+node bin/dsnative.js eval evals/primer.json                                     # 18 cases, full report
 ```
 
 1. The system prompt is built from the catalog: every usable component with its props,
@@ -139,13 +143,13 @@ placement rules, the allowed native elements, and the utility classes folded int
 `evals/minnow.json` holds 17 cases for Minnow: 12 it can build and 5 that need a component on its
 backlog (date picker, toast, avatar, pagination, drawer).
 
-Results go to `.dsgen/screens/` (code + JSON). `dsgen eval` writes `report.md` and
-`results.json` under `.dsgen/eval/<time>/`.
+Results go to `.dsnative/screens/` (code + JSON). `dsnative eval` writes `report.md` and
+`results.json` under `.dsnative/eval/<time>/`.
 
 ## Gallery
 
 ```sh
-node bin/dsgen.js gallery .dsgen/eval/<time> ../other-workspace/.dsgen/eval/<time> --to=gallery
+node bin/dsnative.js gallery .dsnative/eval/<time> ../other-workspace/.dsnative/eval/<time> --to=gallery
 ```
 
 Turns eval runs into a static site: for each design system, its headline numbers, and for each
@@ -161,12 +165,12 @@ the file system, the previews stay blank, since browsers keep sandboxed frames f
 local scripts.
 
 `sh scripts/publish-gallery.sh <eval-folder>...` builds it into a local `gh-pages` branch (through
-a worktree under `.dsgen/`, so your checkout is untouched) and commits it; push the branch and
+a worktree under `.dsnative/`, so your checkout is untouched) and commits it; push the branch and
 point GitHub Pages at it.
 
 ## Validation
 
-`dsgen validate <file...>` (or `createValidator` from `src/validate/index.js`) checks a
+`dsnative validate <file...>` (or `createValidator` from `src/validate/index.js`) checks a
 generated module in two layers. Errors block; warnings and infos do not.
 
 **Static rules** read only the catalog:
@@ -203,7 +207,7 @@ has neither gap.
 
 ### Web components (HTML)
 
-For an `html` catalog, `dsgen validate screen.html` checks an HTML fragment with parse5, so
+For an `html` catalog, `dsnative validate screen.html` checks an HTML fragment with parse5, so
 every violation has a line and column:
 
 | Rule | Catches |
@@ -224,13 +228,13 @@ are whole-page snippets with `<html>`) and fails all 511 off-system ones.
 
 ## Security model
 
-Generated code is untrusted: it comes from a model, and the studio lets you edit it. dsgen
+Generated code is untrusted: it comes from a model, and the studio lets you edit it. dsnative
 treats it that way.
 
 - **Rendering happens in a browser, not in Node.** Render checks mount the screen in headless
   Chromium (via `playwright-core`), so screen code cannot reach the file system, environment
   variables (your API key) or child processes. Every network request from the page is refused,
-  and a render that doesn't finish in time is stopped. Set `DSGEN_CHROMIUM_PATH` to use a
+  and a render that doesn't finish in time is stopped. Set `DSNATIVE_CHROMIUM_PATH` to use a
   different Chromium or Chrome binary.
 - **Only catalog imports are bundled.** The bundler refuses any import the validator would
   refuse (relative and absolute paths, Node built-ins, other packages), even for code that
@@ -248,9 +252,9 @@ description to the Claude API with your own credentials. Validation and renderin
 network calls. The studio and the catalog report load their web fonts from Google Fonts in
 your browser; nothing else is sent anywhere.
 
-## Policy defaults (`dsgen.config.json`)
+## Policy defaults (`dsnative.config.json`)
 
-Every key is optional; edits apply to `dsgen validate` without re-ingesting.
+Every key is optional; edits apply to `dsnative validate` without re-ingesting.
 
 | Key | Default | Effect |
 |---|---|---|

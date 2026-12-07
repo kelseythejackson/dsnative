@@ -14,15 +14,15 @@ const legacy = path.join(root, 'test/fixtures/legacy-ds')
 const JSON_HEADERS = { 'content-type': 'application/json' }
 let tmp
 
-before(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dsgen-ws-')) })
+before(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dsnative-ws-')) })
 after(() => fs.rmSync(tmp, { recursive: true, force: true }))
 
 test('workspace builds once, reuses, and rebuilds when the config or target changes', async () => {
-  const opts = { cwd: tmp, outDir: path.join(tmp, '.dsgen'), configPath: path.join(tmp, 'dsgen.config.json') }
+  const opts = { cwd: tmp, outDir: path.join(tmp, '.dsnative'), configPath: path.join(tmp, 'dsnative.config.json') }
   const a = await ensureWorkspace({ target: acme, ...opts })
   assert.equal(a.rebuilt, true)
   assert.ok(Object.keys(a.catalog.components).length > 0)
-  assert.ok(fs.existsSync(path.join(tmp, '.dsgen/catalog.html')))
+  assert.ok(fs.existsSync(path.join(tmp, '.dsnative/catalog.html')))
 
   const b = await ensureWorkspace({ ...opts })
   assert.equal(b.rebuilt, false)
@@ -43,14 +43,14 @@ test('workspace builds once, reuses, and rebuilds when the config or target chan
 })
 
 test('workspace without a config or target explains what to pass', async () => {
-  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'dsgen-empty-'))
-  await assert.rejects(ensureWorkspace({ cwd: empty, configPath: path.join(empty, 'dsgen.config.json') }), /Pass the design system/)
+  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'dsnative-empty-'))
+  await assert.rejects(ensureWorkspace({ cwd: empty, configPath: path.join(empty, 'dsnative.config.json') }), /Pass the design system/)
   fs.rmSync(empty, { recursive: true, force: true })
 })
 
 test('studio API: info, generate over SSE, saved result, check, path guard', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsgen-studio-'))
-  const ws = await ensureWorkspace({ target: acme, cwd: dir, outDir: path.join(dir, '.dsgen'), configPath: path.join(dir, 'dsgen.config.json') })
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsnative-studio-'))
+  const ws = await ensureWorkspace({ target: acme, cwd: dir, outDir: path.join(dir, '.dsnative'), configPath: path.join(dir, 'dsnative.config.json') })
   const code = `import { Panel, Action } from '@acme/ds'\nexport default function Screen() { return <Panel padding="m"><Panel.Body><Action tone="brand">Save</Action></Panel.Body></Panel> }`
   const callModel = async () => ({
     stop_reason: 'end_turn',
@@ -60,7 +60,7 @@ test('studio API: info, generate over SSE, saved result, check, path guard', asy
   const studio = await startStudio({ catalog: ws.catalog, projectRoot: ws.projectRoot, outDir: ws.outDir, policy: ws.policy, port: 0, maxRetries: 0, callModel })
   try {
     const html = await (await fetch(studio.url + '/')).text()
-    assert.match(html, /dsgen studio/)
+    assert.match(html, /dsnative studio/)
 
     const info = await (await fetch(studio.url + '/api/info')).json()
     assert.equal(info.designSystem.name, ws.catalog.designSystem.name)

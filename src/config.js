@@ -1,4 +1,4 @@
-// Configuration: load dsgen.config.json, or auto-detect everything from a target. Detection
+// Configuration: load dsnative.config.json, or auto-detect everything from a target. Detection
 // and policy defaults belong to the framework adapter; this file holds what they share.
 import fs from 'node:fs'
 import path from 'node:path'

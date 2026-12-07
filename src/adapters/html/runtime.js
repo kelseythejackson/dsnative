@@ -36,10 +36,10 @@ async function build(runtime, projectRoot, { minify = false } = {}) {
   } else {
     // Importing everything keeps each module, so every element gets defined even where the
     // package marks modules as free of side effects.
-    const entry = `import * as lib from ${JSON.stringify('./' + path.basename(script))}\nglobalThis.__dsgenLibrary = lib\n`
+    const entry = `import * as lib from ${JSON.stringify('./' + path.basename(script))}\nglobalThis.__dsnativeLibrary = lib\n`
     try {
       const out = await esbuild.build({
-        stdin: { contents: entry, resolveDir: path.dirname(script), sourcefile: 'dsgen-runtime.js', loader: 'js' },
+        stdin: { contents: entry, resolveDir: path.dirname(script), sourcefile: 'dsnative-runtime.js', loader: 'js' },
         bundle: true, write: false, format: 'iife', platform: 'browser', target: 'es2022',
         minify, legalComments: 'none', logLevel: 'silent', define: { 'process.env.NODE_ENV': '"production"' },
       })

@@ -17,12 +17,12 @@ const OK_SCREEN = `import { Panel, Action } from '@acme/ds'\nexport default func
 let dir, ws, studio
 
 before(async () => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsgen-sec-'))
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsnative-sec-'))
   // The bundler resolves packages from the project root: link the fixture and React in.
   fs.mkdirSync(path.join(dir, 'node_modules/@acme'), { recursive: true })
   fs.symlinkSync(acme, path.join(dir, 'node_modules/@acme/ds'), 'dir')
   for (const pkg of ['react', 'react-dom', 'scheduler']) fs.symlinkSync(path.join(root, 'node_modules', pkg), path.join(dir, 'node_modules', pkg), 'dir')
-  ws = await ensureWorkspace({ target: acme, cwd: dir, outDir: path.join(dir, '.dsgen'), configPath: path.join(dir, 'dsgen.config.json') })
+  ws = await ensureWorkspace({ target: acme, cwd: dir, outDir: path.join(dir, '.dsnative'), configPath: path.join(dir, 'dsnative.config.json') })
   studio = await startStudio({ catalog: ws.catalog, projectRoot: ws.projectRoot, outDir: ws.outDir, policy: ws.policy, port: 0, maxRetries: 0, callModel: async () => { throw new Error('no model in tests') } })
 })
 after(async () => {

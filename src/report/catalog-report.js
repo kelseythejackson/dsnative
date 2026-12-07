@@ -19,9 +19,9 @@ export function renderCatalogReport(catalog) {
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono&family=Instrument+Sans:wght@500;600&family=Manrope:wght@400;600;700&display=swap">
-<script>(() => { const t = localStorage.getItem('dsgen-theme'); if (t) document.documentElement.dataset.theme = t })()</script>
+<script>(() => { const t = localStorage.getItem('dsnative-theme'); if (t) document.documentElement.dataset.theme = t })()</script>
 <style>
-/* dsgen / Soft Studio tokens, shared with the studio UI */
+/* dsnative / Soft Studio tokens, shared with the studio UI */
 :root {
   color-scheme: light;
   --board: #ECE8FC; --bg: #F6F4FF; --surface: #FFFFFF; --surface2: #EFEBFF;
@@ -143,7 +143,7 @@ details summary { cursor: pointer; color: var(--primary); font-size: 13px; font-
 </head>
 <body>
 <header class="top">
-  <span class="brand">dsgen</span>
+  <span class="brand">dsnative</span>
   <h1>${escapeHtml(catalog.designSystem.name)} ${escapeHtml(catalog.designSystem.version)}</h1>
   <nav class="tabs" role="tablist">
     <button role="tab" data-tab="components" aria-selected="true">Components</button>
@@ -301,7 +301,7 @@ function showTab(name) {
 document.querySelectorAll('nav.tabs button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)))
 document.getElementById('theme').addEventListener('click', () => {
   const next = getComputedStyle(document.documentElement).colorScheme === 'dark' ? 'light' : 'dark'
-  document.documentElement.dataset.theme = next; localStorage.setItem('dsgen-theme', next)
+  document.documentElement.dataset.theme = next; localStorage.setItem('dsnative-theme', next)
 })
 renderList()
 renderDetail(C.components.Button ? 'Button' : comps.find(c => c.allowed)?.id || comps[0].id)

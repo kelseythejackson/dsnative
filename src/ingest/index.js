@@ -24,7 +24,7 @@ export async function buildCatalog(config, { projectRoot = config.baseDir, log =
     await adapter.extractCatalog(config, { projectRoot, log })
   const compById = new Map(components.map(c => [c.id, c]))
 
-  // Examples that use a component dsgen will not generate (deprecated, provider) are off-system.
+  // Examples that use a component dsnative will not generate (deprecated, provider) are off-system.
   for (const ex of examples) {
     for (const el of ex.elements) {
       const c = el.qualified && compById.get(el.qualified)

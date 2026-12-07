@@ -1,7 +1,7 @@
-// Framework adapters. Each one supplies the framework-specific parts of dsgen: config detection
+// Framework adapters. Each one supplies the framework-specific parts of dsnative: config detection
 // and policy defaults, catalog extraction, the validator, the prompt text, the render check and
 // the studio preview. Catalogs and configs record their framework; one without is React, the
-// only framework dsgen supported before adapters existed.
+// only framework dsnative supported before adapters existed.
 import react from './react/index.js'
 import html from './html/index.js'
 

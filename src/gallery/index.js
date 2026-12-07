@@ -4,7 +4,7 @@
 //   gallery/frames/<system>/<id>.html  one page per screen, shown in a sandboxed frame
 //   gallery/assets/<system>/           the design system's code once: screens.js, styles.css
 //
-// Each eval folder sits in a workspace (<root>/.dsgen/eval/<time>), so its catalog and project
+// Each eval folder sits in a workspace (<root>/.dsnative/eval/<time>), so its catalog and project
 // root are found from it. The design system is bundled once per system by its adapter (a React
 // library with every screen in one script; a web component library's runtime), as classic
 // scripts so they load in frames with an opaque origin and from file://.
@@ -22,7 +22,7 @@ const FRAME_CSP = "connect-src 'none'; form-action 'none'; base-uri 'none'"
 /** Where an eval folder's workspace keeps its catalog, and the root the catalog's paths start from. */
 export function locateEval(evalDir) {
   const dir = path.resolve(evalDir)
-  if (!fs.existsSync(path.join(dir, 'results.json'))) throw new Error(`${evalDir} is not an eval folder (no results.json). Pass a folder from .dsgen/eval/.`)
+  if (!fs.existsSync(path.join(dir, 'results.json'))) throw new Error(`${evalDir} is not an eval folder (no results.json). Pass a folder from .dsnative/eval/.`)
   const outDir = path.resolve(dir, '..', '..')
   const catalogPath = path.join(outDir, 'catalog.json')
   if (!fs.existsSync(catalogPath)) throw new Error(`No catalog next to ${evalDir} (looked for ${catalogPath}).`)
@@ -50,10 +50,10 @@ function framePage({ id, title, slug, body, htmlAttributes }) {
 <title>${escText(title)}</title>
 <link rel="stylesheet" href="../../assets/${slug}/styles.css">
 <script>
-window.__dsgen = { errors: [] }
-addEventListener('error', e => window.__dsgen.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
 let lastHeight = 0
-const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsgen-frame', height: h, errors: window.__dsgen.errors.length }, '*') } }
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
 addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
 </script></head>
 <body>${body}
@@ -167,7 +167,7 @@ export async function buildGallery({ evalDirs, outDir, log = () => {} }) {
 
   const repository = typeof pkg.repository === 'string' ? pkg.repository : pkg.repository?.url
   const data = {
-    dsgenVersion: pkg.version,
+    dsnativeVersion: pkg.version,
     generatedAt: new Date().toISOString().slice(0, 10),
     repository: repository ? repository.replace(/^git\+/, '').replace(/\.git$/, '') : null,
     systems,
