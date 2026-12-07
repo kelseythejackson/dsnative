@@ -1,0 +1,23 @@
+{
+  "designSystem": "carbon",
+  "note": "IBM Carbon web components (@carbon/web-components, Apache-2.0): a large library (about 270 usable elements) whose manifest comes from web-component-analyzer and whose main entry defines only part of it. 12 enterprise screens its elements can build, and 5 that need something it lacks (a chart, a rich text editor, a color picker, a map, drag-to-reorder). A gap case passes only if the gap is named in the gaps list (matched case-insensitively against `expectGap`) and the markup is still compliant.",
+  "cases": [
+    { "id": "users-table", "kind": "build", "prompt": "A users table with a toolbar search, columns for name, email, role and status (an Active or Invited tag), five rows, row selection checkboxes with a batch Delete action, and pagination below." },
+    { "id": "app-shell", "kind": "build", "prompt": "An application shell: a header with the product name 'Cloud Console', a search action and a notifications action, and a side navigation with Dashboard, Projects (with three sub-items) and Settings links, Dashboard current." },
+    { "id": "create-project-modal", "kind": "build", "prompt": "A Create project button that opens a modal with a project name text input, a description text area, a region dropdown (US South, EU Germany, Tokyo) and Cancel and Create buttons." },
+    { "id": "onboarding-steps", "kind": "build", "prompt": "A three-step onboarding form: a progress indicator (Account, Workspace, Invite team) on step two, the workspace step with a name field and a URL field, and Back and Next buttons." },
+    { "id": "pricing-plans", "kind": "build", "prompt": "Choose a plan: three selectable tiles (Lite, Standard, Enterprise) each with a price and two features, Standard selected, and a Continue button." },
+    { "id": "faq", "kind": "build", "prompt": "A help page heading with four billing questions that each expand to show their answer, the first one open." },
+    { "id": "deploy-status", "kind": "build", "prompt": "A deployment details page: breadcrumbs (Projects / api-gateway / Deployments), a structured list of deployment facts (version, region, started, duration), an inline success notification, and a code snippet with the deploy command." },
+    { "id": "settings-tabs", "kind": "build", "prompt": "Account settings with tabs for Profile, Security and Notifications, the Security panel showing a toggle for two-factor authentication, a password input and a Save button." },
+    { "id": "file-upload", "kind": "build", "prompt": "Upload documents: a file uploader that accepts PDF and DOCX files with a drag-and-drop area, two uploaded files listed (one complete, one uploading), and a Submit button." },
+    { "id": "filters-panel", "kind": "build", "prompt": "A filter panel for a resource list: a search field, a date range picker, a multi-select for resource types, a slider for minimum CPU usage from 0 to 100, and Apply and Reset buttons." },
+    { "id": "row-actions", "kind": "build", "prompt": "A list of three API keys as a table with name, created date and an overflow menu on each row with Rename, Rotate and a danger Delete item." },
+    { "id": "toast-and-loading", "kind": "build", "prompt": "A Save changes button with an inline loading indicator beside it reading 'Saving…', and a toast notification below saying the changes were saved, with a close button." },
+    { "id": "gap-chart", "kind": "gap", "expectGap": ["chart", "graph"], "prompt": "A usage overview with a bar chart of API calls per day for the last 14 days and the total for the period." },
+    { "id": "gap-rich-text", "kind": "gap", "expectGap": ["rich text", "editor", "formatting"], "prompt": "A release notes field with a rich text editor toolbar for bold, italic, bulleted lists and links." },
+    { "id": "gap-color-picker", "kind": "gap", "expectGap": ["color", "colour"], "prompt": "Workspace branding: a color picker with a swatch area and hue slider for the accent color, and a Save button." },
+    { "id": "gap-map", "kind": "gap", "expectGap": ["map"], "prompt": "A data center locations page with an interactive world map marking the five regions, and a list of the regions beside it." },
+    { "id": "gap-reorder", "kind": "gap", "expectGap": ["drag", "reorder", "sortable", "sort"], "prompt": "A pipeline stages list (Build, Test, Scan, Deploy) the user reorders by dragging each stage by a handle." }
+  ]
+}

@@ -220,17 +220,19 @@ export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400,
 // The preview page reports runtime errors to the studio frame that hosts it.
 function previewHtml(hash, b, studioOrigin) {
   if (b.errors.length) return `<!doctype html><meta charset="utf-8"><pre style="font:13px ui-monospace,monospace;color:#b42318;padding:16px;white-space:pre-wrap">Build failed:\n${b.errors.map(e => e.message).join('\n').replace(/</g, '&lt;')}</pre>`
+  // Custom-element libraries load in <head>, as apps include them (deferred when they are ES
+  // modules); React needs its root first.
+  const script = `<script${b.scriptDefer ? ' defer' : ''} src="/preview/${hash}.js"></script>`
   return `<!doctype html>
 <html data-color-mode="light" data-light-theme="light"><head><meta charset="utf-8"><title>preview</title>
-<link rel="stylesheet" href="/preview/${hash}.css"></head>
-<body>${b.body || '<div id="root"></div>'}
+<link rel="stylesheet" href="/preview/${hash}.css">
 <script>
 window.__dsnative = { errors: [] }
 addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
 addEventListener('unhandledrejection', e => window.__dsnative.errors.push({ kind: 'unhandled-rejection', message: String(e.reason && e.reason.message || e.reason) }))
 let last = -1
 setInterval(() => { const n = window.__dsnative.errors.length; if (n !== last) { last = n; parent.postMessage({ type: 'dsnative-preview', errors: window.__dsnative.errors }, ${JSON.stringify(studioOrigin)}) } }, 300)
-</script>
-<script src="/preview/${hash}.js"></script>
+</script>${b.scriptInHead ? '\n' + script : ''}</head>
+<body>${b.body || '<div id="root"></div>'}${b.scriptInHead ? '' : '\n' + script}
 </body></html>`
 }

@@ -124,6 +124,14 @@ test('html validate: content an element never shows', () => {
   // A default slot takes anything; an element that documents no slots is left alone.
   assert.equal(rules('<x-button>Go</x-button>').includes('ignored-content'), false)
   assert.equal(rules(TABS.replace('<p>First</p>', 'First')).includes('ignored-content'), false)
+
+  // A partial slot list (web-component-analyzer's lists only documented slots) proves nothing
+  // is missing: no ignored-content, and an unknown slot name is only a warning.
+  const partial = { ...field, slotsPartial: true }
+  const vp = createHtmlValidator({ catalog: { ...cat, components: { ...cat.components, 'x-field': partial } } })
+  const found = code => vp.validate(code).violations.filter(x => /ignored-content|unknown-slot/.test(x.rule)).map(x => [x.rule, x.severity])
+  assert.deepEqual(found('<x-field label="Bio">Hiking and coffee.</x-field>'), [])
+  assert.deepEqual(found('<x-field><strong slot="icon">!</strong></x-field>'), [['unknown-slot', 'warning']])
 })
 
 test('html validate: span and form are allowed by default, div is not', () => {

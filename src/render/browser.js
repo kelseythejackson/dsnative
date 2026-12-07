@@ -59,12 +59,18 @@ const withTimeout = (promise, ms, label) => {
 }
 
 /**
- * renderInBrowser({ body, scripts, rootId, waitMs, timeoutMs, startedAt })
+ * renderInBrowser({ body, headScripts, scripts, rootId, waitMs, timeoutMs, startedAt })
  * -> { ok, rendered, errors, warnings, textLength, htmlLength, ms }
- * `body` is the page's body markup; `scripts` run in order after it. The element with id
+ * `body` is the page's body markup; `headScripts` load in <head>, as a page includes a
+ * custom-element library: each a string, or { content, defer } to run once the page is parsed
+ * (as an ES module script does). `scripts` run in order after the body. The element with id
  * `rootId` is measured to decide whether the screen rendered anything.
  */
-export async function renderInBrowser({ body = '<div id="root"></div>', scripts = [], rootId = 'root', waitMs = 400, timeoutMs = 10_000, startedAt = Date.now() } = {}) {
+// A reserved name (RFC 2606): requests to it are answered by the route above, never resolved.
+const HEAD_SCRIPT_ORIGIN = 'https://dsnative.invalid'
+const HEAD_SCRIPT_URL = /^https:\/\/dsnative\.invalid\/head-(\d+)\.js$/
+
+export async function renderInBrowser({ body = '<div id="root"></div>', headScripts = [], scripts = [], rootId = 'root', waitMs = 400, timeoutMs = 10_000, startedAt = Date.now() } = {}) {
   const t0 = startedAt
   active++
   const errors = []
@@ -74,13 +80,20 @@ export async function renderInBrowser({ body = '<div id="root"></div>', scripts 
   try {
     const browser = await getBrowser()
     context = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' })
-    await context.route('**/*', route => route.abort())
+    // Nothing leaves the machine: head scripts are served from memory, everything else aborts.
+    await context.route('**/*', route => {
+      const m = route.request().url().match(HEAD_SCRIPT_URL)
+      const s = m && headScripts[+m[1]]
+      if (s !== undefined && s !== null && m) return route.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body: typeof s === 'string' ? s : s.content })
+      return route.abort()
+    })
     const page = await context.newPage()
     page.on('console', msg => { if (msg.type() === 'error') consoleErrors.push(msg.text()) })
     page.on('pageerror', e => errors.push({ kind: 'uncaught', message: String(e.message || e) }))
+    const head = headScripts.map((s, i) => `<script${s?.defer ? ' defer' : ''} src="${HEAD_SCRIPT_ORIGIN}/head-${i}.js"></script>`).join('')
 
     const measured = await withTimeout((async () => {
-      await page.setContent(`<!doctype html><html><head><meta charset="utf-8"></head><body>${body}</body></html>`)
+      await page.setContent(`<!doctype html><html><head><meta charset="utf-8">${head}</head><body>${body}</body></html>`)
       for (const content of scripts) await page.addScriptTag({ content })
       await page.waitForTimeout(waitMs)
       return page.evaluate(id => {

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { detectConfig } from '../src/config.js'
 import { buildCatalog } from '../src/ingest/index.js'
 import { createPipeline } from '../src/pipeline.js'
-import { closeBrowser } from '../src/render/browser.js'
+import { closeBrowser, renderInBrowser } from '../src/render/browser.js'
 import { buildSystemPrompt, buildUserPrompt, compactUtilities } from '../src/adapters/html/prompt.js'
 import { renderHtmlScreen, screenBody } from '../src/adapters/html/render.js'
 import { buildRuntime } from '../src/adapters/html/runtime.js'
@@ -92,6 +92,30 @@ test('html render: elements upgrade; undefined elements warn; a throwing element
   assert.match(boom.errors[0].message, /cannot render mystery="throw"/)
 })
 
+test('html render: the library loads in <head>, so elements are created defined, not upgraded', async () => {
+  // Like Polaris's s-query-container: an element that breaks when it upgrades parsed markup.
+  const lib = `customElements.define('t-strict', class extends HTMLElement {
+    constructor() { super(); if (this.isConnected) throw new Error('upgraded, not created') }
+    connectedCallback() { this.textContent = 'ready' }
+  })`
+  const body = '<div id="root"><t-strict></t-strict></div>'
+  const head = await renderInBrowser({ body, headScripts: [lib] })
+  assert.equal(head.ok, true, JSON.stringify(head.errors))
+  assert.ok(head.textLength > 0)
+  const after = await renderInBrowser({ body, scripts: [lib] })
+  assert.match(after.errors[0].message, /upgraded, not created/)
+
+  // An ES module library runs once the page is parsed: like Carbon's cds-table, an element that
+  // reads its children when it connects finds them.
+  const table = `customElements.define('t-table', class extends HTMLElement {
+    connectedCallback() { if (!this.children.length) throw new Error('no children yet'); this.dataset.rows = this.children.length }
+  })`
+  const tbody = '<div id="root"><t-table><p>row</p></t-table></div>'
+  assert.match((await renderInBrowser({ body: tbody, headScripts: [table] })).errors[0].message, /no children yet/)
+  const deferred = await renderInBrowser({ body: tbody, headScripts: [{ content: table, defer: true }] })
+  assert.equal(deferred.ok, true, JSON.stringify(deferred.errors))
+})
+
 test('html pipeline: validator feedback, retry, then a render check', async () => {
   const call = scripted([reply({ code: '<div><x-button variant="huge">Go</x-button></div>' }), reply({ code: TABS })])
   const p = createPipeline({ catalog: cat, projectRoot: root, maxRetries: 2, callModel: call })
@@ -134,6 +158,8 @@ test('html studio: info, check and a preview page that loads the library', async
     const { hash } = res.preview
     const page = await (await fetch(`${studio.url}/preview/${hash}`)).text()
     assert.ok(page.includes(TABS))
+    assert.ok(page.indexOf(`/preview/${hash}.js`) < page.indexOf('<body>'), 'library script loads in <head>')
+    assert.equal(page.includes(`<script defer src="/preview/${hash}.js">`), !!cat.designSystem.runtime.module, 'an ES module library is deferred')
     assert.match(await (await fetch(`${studio.url}/preview/${hash}.js`)).text(), /customElements\.define/)
     assert.match(await (await fetch(`${studio.url}/preview/${hash}.css`)).text(), /x-stack/)
   } finally { await studio.close() }

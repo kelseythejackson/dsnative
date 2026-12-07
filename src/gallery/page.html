@@ -249,7 +249,7 @@ function render() {
   }).join('')).join('')
   $('#list').querySelectorAll('.item').forEach(b => b.onclick = () => go(S.slug, b.dataset.k))
   renderCase()
-  $('#footer').innerHTML = DATA.systems.map(x => `<span>${esc(x.name)} ${esc(x.version)}: eval of ${esc(x.evaluatedAt)}, ${esc(x.model)}</span>`).join('') + `<span>Built with dsnative ${esc(DATA.dsnativeVersion)} on ${esc(DATA.generatedAt)}</span>`
+  $('#footer').innerHTML = DATA.systems.map(x => `<span>${esc(x.name)} ${esc(x.version)}: eval of ${esc(x.evaluatedAt)}, ${esc(x.model)}${x.licenses ? ` · <a href="${esc(x.licenses)}">licences</a>` : ''}</span>`).join('') + `<span>Built with dsnative ${esc(DATA.dsnativeVersion)} on ${esc(DATA.generatedAt)}</span>`
 }
 
 function renderCase() {

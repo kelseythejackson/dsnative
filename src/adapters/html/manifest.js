@@ -74,17 +74,74 @@ function placementInText(text, tag, tags) {
   }
   return null
 }
-const commonPrefix = tags => {
-  const firsts = new Set(tags.map(t => t.split('-')[0]))
-  return firsts.size === 1 ? `${[...firsts][0]}-` : ''
+/**
+ * The tag prefix the library uses (minnow-, cds-): the first word that at least nine in ten of
+ * its tags share. A few helpers without it (Carbon's feature-flags) do not hide the prefix.
+ */
+export const commonPrefix = tags => {
+  const list = [...tags]
+  const counts = new Map()
+  for (const t of list) { const w = t.split('-')[0]; counts.set(w, (counts.get(w) || 0) + 1) }
+  const [word, n] = [...counts].sort((a, b) => b[1] - a[1])[0] || []
+  return word && n >= list.length * 0.9 ? `${word}-` : ''
 }
 
+/**
+ * web-component-analyzer's older JSON ({ version: "experimental", tags: [...] }, as Carbon ships
+ * it) in the schema's shape: one module per tag, types as { text }, and each attribute tied to
+ * the property it sets. A tag listed twice keeps its first entry.
+ */
+export function fromAnalyzerFormat(manifest) {
+  const seen = new Set()
+  const typed = x => ({ ...x, ...(typeof x.type === 'string' ? { type: { text: x.type } } : {}) })
+  const modules = []
+  for (const t of manifest.tags || []) {
+    if (!t.name || seen.has(t.name)) continue
+    seen.add(t.name)
+    const byAttribute = new Map((t.properties || []).filter(p => p.attribute).map(p => [p.attribute, p.name]))
+    modules.push({
+      path: t.path,
+      declarations: [{
+        kind: 'class',
+        customElement: true,
+        tagName: t.name,
+        description: t.description || '',
+        deprecated: t.deprecated ? t.deprecatedMessage || true : undefined,
+        attributes: (t.attributes || []).map(a => ({ ...typed(a), ...(byAttribute.has(a.name) ? { fieldName: byAttribute.get(a.name) } : {}) })),
+        members: (t.properties || []).filter(p => !p.attribute).map(p => ({ ...typed(p), kind: 'field' })),
+        events: (t.events || []).map(typed),
+        slots: t.slots || [],
+        cssParts: t.cssParts || [],
+        cssProperties: t.cssProperties || [],
+      }],
+    })
+  }
+  return { schemaVersion: `web-component-analyzer ${manifest.version || ''}`.trim(), analyzer: true, modules }
+}
+
+const NOT_LIBRARY = /(^|\/)([\w-]*stor(y|ies)[\w-]*|tests?|__tests__|examples?|demos?|docs)(\/|$)|\.(stories|story|test|spec)\.[cm]?[jt]sx?$/
+// A valid custom element name: lowercase, starts with a letter, has a hyphen. A generator that
+// could not evaluate a computed tag (`${prefix}-button`) writes the variable's name instead.
+// Preview versions of elements: Carbon's src/components/slider/next/ defines cds-preview-slider
+// beside the stable cds-slider. They count as experimental, left out unless the config asks.
+const PREVIEW_PATH = /(^|\/)(next|preview|experimental|beta|labs?)(\/|$)/
+const PREVIEW_TAG = /-(preview|experimental|beta|labs?)-/
+const VALID_TAG = /^[a-z][a-z0-9._]*-[a-z0-9._-]*$/
+
 export function readManifest(manifestPath, aliases) {
-  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
+  const raw = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
+  const manifest = !raw.modules && Array.isArray(raw.tags) ? fromAnalyzerFormat(raw) : raw
   const declarations = (manifest.modules || []).flatMap(mod => (mod.declarations || []).map(d => ({ ...d, modulePath: mod.path })))
-  const elements = declarations.filter(d => d.customElement && d.tagName)
+  const all = declarations.filter(d => d.customElement && d.tagName)
+  // A manifest analysed from the whole source tree also lists the elements its stories, demos
+  // and tests define; they are not part of the library.
+  const elements = all.filter(d => VALID_TAG.test(d.tagName) && !NOT_LIBRARY.test(d.modulePath || ''))
   const tags = new Set(elements.map(d => d.tagName))
   const diagnostics = []
+  const invalid = all.filter(d => !VALID_TAG.test(d.tagName))
+  if (invalid.length) diagnostics.push(`Left out ${invalid.length} manifest entr${invalid.length === 1 ? 'y' : 'ies'} whose tag is not a valid custom element name: ${[...new Set(invalid.map(d => d.tagName))].join(', ')}`)
+  const nonLibrary = all.filter(d => VALID_TAG.test(d.tagName) && !elements.includes(d))
+  if (nonLibrary.length) diagnostics.push(`Left out ${nonLibrary.length} element(s) defined in stories, examples or tests: ${nonLibrary.slice(0, 5).map(d => `<${d.tagName}>`).join(', ')}${nonLibrary.length > 5 ? ', ...' : ''}`)
   const components = []
   for (const d of elements) {
     // An attribute listed twice keeps its first entry; one typed as a function is a method the
@@ -116,7 +173,7 @@ export function readManifest(manifestPath, aliases) {
       className: d.name,
       modulePath: d.modulePath,
       description: d.description || d.summary || '',
-      status: d.deprecated ? 'deprecated' : 'stable',
+      status: d.deprecated ? 'deprecated' : PREVIEW_PATH.test(d.modulePath || '') || PREVIEW_TAG.test(d.tagName) ? 'experimental' : 'stable',
       props,
       properties,
       events: (d.events || []).filter(e => e.name).map(e => ({ name: e.name, type: e.type?.text || '', description: e.description || '' })),
@@ -126,6 +183,9 @@ export function readManifest(manifestPath, aliases) {
       cssStates: (d.cssStates || []).map(s => ({ name: s.name, description: s.description || '' })),
       inheritedPropsSet: 'global',
     }
+    // web-component-analyzer lists only slots with a @slot tag: never the default slot, never
+    // what a base class renders. Its list says what exists, not what does not.
+    if (manifest.analyzer) component.slotsPartial = true
     if (parent) { component.parentId = parent.parent; component.parentEvidence = parent.evidence }
     components.push(component)
   }

@@ -7,8 +7,9 @@ import path from 'node:path'
 import { globFiles } from '../../ingest/files.js'
 import { resolvePackage } from '../../ingest/resolve.js'
 import { readTypeAliases } from './types.js'
-import { readManifest, GLOBAL_ATTRIBUTES } from './manifest.js'
+import { readManifest, commonPrefix, GLOBAL_ATTRIBUTES } from './manifest.js'
 import { extractHtmlDocs } from './examples.js'
+import { shippedModule } from './runtime.js'
 
 /** Class names a stylesheet defines, with CSS escapes undone (mn-text--lg\@md -> mn-text--lg@md). */
 export function utilityClasses(css) {
@@ -22,10 +23,29 @@ export function utilityClasses(css) {
   return out
 }
 
-// The tag prefix the library uses (minnow-), from what its tags share up to the first dash.
-function tagPrefix(tags) {
-  const firsts = new Set([...tags].map(t => t.split('-')[0]))
-  return firsts.size === 1 ? `${[...firsts][0]}-` : ''
+
+/**
+ * Slots a partial manifest leaves out, read from each element's shipped module: the
+ * <slot> and <slot name="…"> its template renders. A slot a base class renders is still
+ * missed, so the list stays partial. -> how many slots were added.
+ */
+export function recoverSlots(components, pkgDir) {
+  let added = 0
+  for (const c of components) {
+    if (!c.slotsPartial) continue
+    const file = shippedModule(c.modulePath, pkgDir)
+    if (!file) continue
+    const source = fs.readFileSync(file, 'utf8')
+    const have = new Set(c.slots.map(s => s.name))
+    for (const m of source.matchAll(/<slot(?:\s+[^>]*?\bname=["']([\w-]+)["'])?[^>]*>/g)) {
+      const name = m[1] || ''
+      if (have.has(name)) continue
+      have.add(name)
+      c.slots.push({ name, description: name ? '' : 'Default slot.', fromSource: true })
+      added++
+    }
+  }
+  return added
 }
 
 // What a page loads to use the elements: the package's browser bundle and its stylesheets.
@@ -58,6 +78,8 @@ export async function extractHtmlCatalog(config, { projectRoot = config.baseDir,
   for (const c of components) {
     c.allowed = c.status === 'stable' || (c.status === 'experimental' && config.includeExperimental) || (c.status === 'deprecated' && config.includeDeprecated)
   }
+  const recovered = recoverSlots(components, pkgDir)
+  if (recovered) log(`Slots: ${recovered} found in the shipped modules that the manifest does not list`)
   log(`Manifest ${path.relative(projectRoot, manifestPath)} (schema ${schemaVersion}): ${components.length} custom elements; ${aliases.size} named types from ${dtsFiles.length} declaration files`)
 
   // 2. Utility classes.
@@ -68,7 +90,7 @@ export async function extractHtmlCatalog(config, { projectRoot = config.baseDir,
 
   // 3. Examples from docs.
   const byTag = new Map(components.map(c => [c.tag, c]))
-  const prefix = tagPrefix(tags)
+  const prefix = commonPrefix(tags)
   const policy = {
     allowedHtmlElements: config.allowedHtmlElements,
     escapeHatchAttributes: config.escapeHatchAttributes,

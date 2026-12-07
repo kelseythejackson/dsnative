@@ -85,7 +85,41 @@ and lists any element the manifest has but the script never defines, which usual
 browser bundle is older than the manifest. Those elements are flagged in the catalog report,
 and the validator warns when a screen uses one. If the package doesn't ship that script (Shopify
 Polaris loads its elements from Shopify's CDN), save it locally and name it in
-`dsnative.config.json` as `"script": "vendor/polaris.js"`.
+`dsnative.config.json` as `"script": "vendor/polaris.js"`. The render check, studio preview
+and gallery all load the library's script in `<head>`, the way an app includes it:
+
+- **Classic script** (Polaris): runs at once, so elements are created already defined.
+  Polaris's `s-query-container` throws if it is instead upgraded after the markup is parsed.
+- **ES module** (Carbon, Minnow): deferred, as a module script is, so it runs once the page is
+  parsed. Carbon's `cds-table` reads its children when it connects, so they have to be there.
+
+Some packages define only part of the library from their main entry. Carbon's `es/index.js`
+leaves out `cds-grid`, `cds-form` and about ninety more, which ship as separate modules. When
+elements are missing, ingest looks for each one's module from the manifest
+(`./src/components/grid/grid.ts` → `es/components/grid/grid.js`). It adds those modules to the
+runtime and loads it again, keeping them only if fewer elements are missing and nothing new
+throws.
+
+Manifest notes:
+
+- **Format.** Besides the Custom Elements Manifest schema, ingest reads
+  web-component-analyzer's older `{ "tags": [...] }` format.
+- **Left out.** Elements defined in stories, examples, demos or tests are dropped, and so are
+  entries whose tag isn't a valid custom element name.
+- **Previews.** Elements from `next/`, `preview/`, `experimental/`, `beta/` or `labs/`
+  folders, or with a tag like `cds-preview-*`, count as experimental. Set
+  `"includeExperimental": false` to keep them out of the prompt.
+- **Slots.** web-component-analyzer lists only slots with a `@slot` tag, never the default
+  slot, so its slot lists are treated as partial. Ingest adds the slots each element's shipped
+  module renders. The validator doesn't call content "never shown" in such an element, and an
+  unknown slot name is a warning.
+- **Types.** Attribute types named by a TypeScript enum resolve to the enum's values, without
+  its `@deprecated` members. Object shapes and platform types (`Date`, `HTMLElement`) are open
+  types.
+
+Some libraries keep their theme tokens in a separate package (Carbon's `--cds-*` tokens are
+in `@carbon/styles`, applied by a theme class). Point `tokens` at a stylesheet that sets them
+on `:root`; it is also loaded with every render.
 
 When a library has no examples to learn from, a part's parent comes from its description
 ("Use only as a child of `s-select`", "a child of table body"). A parent guessed from the
@@ -189,6 +223,16 @@ with `sandbox="allow-scripts"` and a policy that blocks network calls and form p
 the folder to any static host, or serve it locally (`npx serve gallery`); opened straight from
 the file system, the previews stay blank, since browsers keep sandboxed frames from loading
 local scripts.
+
+Publishing a gallery copies each design system's code, so its licence comes with it. Beside
+each system's `screens.js` and `styles.css`, the gallery writes `LICENSES.txt`. It carries the
+licence text of every package esbuild bundled into them, found from the bundle's metafile, and
+the page's footer links to it. The bundles also keep their `/*!` licence comments.
+
+The build warns about any package that ships no licence file (its `package.json` licence and
+author are listed instead) and about bundled files that belong to no package, such as a
+`script` saved under `vendor/`. Check those terms before you publish. A permissive licence
+covers code, not brand names, logos or separately licensed fonts.
 
 `sh scripts/publish-gallery.sh <eval-folder>...` builds it into a local `gh-pages` branch (through
 a worktree under `.dsnative/`, so your checkout is untouched) and commits it; push the branch and

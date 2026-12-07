@@ -2,6 +2,7 @@
 // providers, mounted with react-dom. Used by the headless render check and the preview.
 import path from 'node:path'
 import * as esbuild from 'esbuild'
+import { metafileInputs } from '../../gallery/licenses.js'
 import { buildIndex } from './validate/rules.js'
 
 // What the screen module itself may import: the catalog's entry points, its companion packages
@@ -108,7 +109,8 @@ export async function bundleScreen(code, { catalog, projectRoot = process.cwd(),
 /**
  * Several screens in one script, for a static gallery: the library is bundled once, each screen
  * is loaded lazily (a screen whose module throws breaks only itself), and the page picks one with
- * <html data-screen="id">. Minified, production React. Returns { js, css, errors, failed } where
+ * <html data-screen="id">. Minified, production React. Returns { js, css, errors, inputs, failed } where
+ * `inputs` are the files bundled (for licence notices) and
  * `failed` maps the ids of screens that did not build to their errors; they are left out.
  */
 export async function bundleScreenSet(screens, { catalog, projectRoot = process.cwd(), providers } = {}) {
@@ -145,12 +147,13 @@ else load().then(m => {
     const result = await esbuild.build({
       stdin: { contents: entry, loader: 'jsx', resolveDir: projectRoot, sourcefile: 'dsnative-gallery.jsx' },
       bundle: true, write: false, outdir: path.join(projectRoot, '.dsnative', 'out'), format: 'iife', platform: 'browser',
-      jsx: 'automatic', minify: true, legalComments: 'none', logLevel: 'silent',
+      jsx: 'automatic', minify: true, legalComments: 'eof', metafile: true, logLevel: 'silent',
+      banner: { js: '/*! Third-party licences: LICENSES.txt beside this file. */' },
       define: { 'process.env.NODE_ENV': '"production"' },
       loader: { '.css': 'css', '.svg': 'dataurl', '.png': 'dataurl', '.woff': 'dataurl', '.woff2': 'dataurl' },
       plugins: [plugin],
     })
-    return { js: result.outputFiles.find(f => f.path.endsWith('.js'))?.text || '', css: result.outputFiles.find(f => f.path.endsWith('.css'))?.text || '' }
+    return { js: result.outputFiles.find(f => f.path.endsWith('.js'))?.text || '', css: result.outputFiles.find(f => f.path.endsWith('.css'))?.text || '', inputs: metafileInputs(result.metafile) }
   }
   // Screens that do not build on their own are left out, so the rest still make a bundle.
   const ok = []
@@ -160,10 +163,10 @@ else load().then(m => {
     if (one.errors.length) failed[s.id] = one.errors.map(e => e.message)
     else ok.push(s)
   }
-  if (!ok.length) return { js: '', css: '', errors: [], failed }
+  if (!ok.length) return { js: '', css: '', errors: [], inputs: [], failed }
   try {
     return { ...(await build(ok)), errors: [], failed }
   } catch (e) {
-    return { js: '', css: '', errors: (e.errors || [{ text: e.message }]).map(x => ({ kind: 'build', message: x.text })), failed }
+    return { js: '', css: '', errors: (e.errors || [{ text: e.message }]).map(x => ({ kind: 'build', message: x.text })), inputs: [], failed }
   }
 }

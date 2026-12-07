@@ -37,6 +37,7 @@ export default {
     return {
       assets: { 'screens.js': b.js, 'styles.css': b.css },
       errors: b.errors,
+      inputs: b.inputs,
       failed: b.failed,
       // Primer and similar systems pick their theme from these.
       htmlAttributes: 'data-color-mode="light" data-light-theme="light"',

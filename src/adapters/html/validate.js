@@ -121,7 +121,8 @@ export function createHtmlValidator({ catalog, policy: override } = {}) {
           if (!parentComp) add({ rule: 'unknown-slot', message: `slot="${value}" on <${tag}> does nothing: its parent ${parentTag ? `<${parentTag}>` : '(none)'} is not one of ${index.dsName}'s elements.`, hint: 'Put it directly inside the element whose slot it fills.' }, at)
           else {
             const names = parentComp.slots.map(s => s.name).filter(Boolean)
-            if (!names.includes(value)) add({ rule: 'unknown-slot', message: `<${parentTag}> has no slot named "${value}".`, hint: names.length ? `Its named slots: ${names.join(', ')}. Leave slot out for the default slot.` : `<${parentTag}> has only a default slot; leave slot out.` }, at)
+            // A partial slot list (web-component-analyzer's) cannot say a slot does not exist.
+            if (!names.includes(value)) add({ rule: 'unknown-slot', ...(parentComp.slotsPartial ? { severity: 'warning' } : {}), message: `<${parentTag}> ${parentComp.slotsPartial ? 'documents' : 'has'} no slot named "${value}".`, hint: names.length ? `Its named slots: ${names.join(', ')}. Leave slot out for the default slot.` : `<${parentTag}> has only a default slot; leave slot out.` }, at)
           }
           continue
         }
@@ -190,9 +191,9 @@ export function createHtmlValidator({ catalog, policy: override } = {}) {
 
       // Content an element never shows: with named slots only, whatever goes to the default slot
       // (text, or children without slot="…") is not rendered. An element that declares no slots
-      // at all may just not document them, so it is left alone.
+      // at all may just not document them, so it is left alone; so is one whose list is partial.
       const slotNames = (comp.slots || []).map(s => s.name || '')
-      if (slotNames.length && !slotNames.includes('')) {
+      if (slotNames.length && !slotNames.includes('') && !comp.slotsPartial) {
         const stray = (el.childNodes || []).find(n => (n.nodeName === '#text' && n.value.trim()) || (n.tagName && !(n.attrs || []).some(a => a.name === 'slot')))
         if (stray) {
           const named = slotNames.map(n => `"${n}"`).join(', ')

@@ -1,11 +1,12 @@
 // Attribute types. A Custom Elements Manifest often names a type instead of spelling it out
-// (variant: "MinnowButtonVariant"); the package's .d.ts files say what the name means. This
-// reads every exported type alias once with the TypeScript checker and turns a manifest type's
-// text into a prop description the catalog understands.
+// (variant: "MinnowButtonVariant", kind: "BUTTON_KIND"); the package's .d.ts files say what the
+// name means. This reads every exported type alias and enum once with the TypeScript checker
+// and turns a manifest type's text into a prop description the catalog understands.
 import ts from 'typescript'
 
 /**
- * Exported type aliases in the given declaration files, by name, as their literal members:
+ * Exported type aliases and enums in the given declaration files, by name, as their literal
+ * members (an enum member marked @deprecated is left out):
  * Map(name -> { literals: [string|number], booleans: bool, open: [ 'string' | 'number' | ... ] }).
  */
 export function readTypeAliases(dtsFiles) {
@@ -17,6 +18,17 @@ export function readTypeAliases(dtsFiles) {
   for (const sf of program.getSourceFiles()) {
     if (!wanted.has(sf.fileName.replace(/\\/g, '/'))) continue
     for (const st of sf.statements) {
+      if (ts.isEnumDeclaration(st) && !aliases.has(st.name.text)) {
+        const out = { literals: [], booleans: false, open: [] }
+        for (const m of st.members) {
+          if (ts.getJSDocDeprecatedTag(m)) continue
+          const v = checker.getConstantValue(m)
+          if (v === undefined) out.open.push('other')
+          else out.literals.push(v)
+        }
+        aliases.set(st.name.text, out)
+        continue
+      }
       if (!ts.isTypeAliasDeclaration(st) || aliases.has(st.name.text)) continue
       const sym = checker.getSymbolAtLocation(st.name)
       if (!sym) continue
@@ -56,6 +68,8 @@ function splitUnion(text) {
   return parts
 }
 
+const PLATFORM_TYPE = /^(Date|RegExp|Object|Function|Promise|Map|Set|WeakMap|WeakSet|Record|Node|Element|Event|DOMRect|File|FileList|Blob|URL|(Intl\.)?\w*(Format|Collator|PluralRules)Options|(HTML|SVG)?\w*Element|\w*Event)$/
+
 /**
  * A manifest type text -> { kind, values?, type }. kind is 'enum' when every member is a known
  * literal; otherwise the base kind ('string', 'number', 'boolean') with any literals it also
@@ -78,8 +92,11 @@ export function attributeType(text, aliases) {
     // Types that allow anything, and generic or template-literal types this reader does not
     // evaluate (MaybeResponsive<…>, `${number}px`): open strings, nothing to report.
     // Arrays and functions (properties more than attributes), and unions the manifest's
-    // generator truncated ("... 188 more ..."), are open too.
-    if (/^(any|unknown|object)$/.test(part) || /[<`]/.test(part) || /\[\]$|=>|^\.\.\. \d+ more \.\.\.$/.test(part)) { open.add('other'); continue }
+    // generator truncated ("... 188 more ..."), are open too. So are object shapes ({ x: number })
+    // and the platform's own types (Date, HTMLElement, Intl's NumberFormatOptions): none is
+    // written as an attribute value.
+    if (/^(any|unknown|object)$/.test(part) || /[<`{]/.test(part) || /\[\]$|=>|^\.\.\. \d+ more \.\.\.$/.test(part)) { open.add('other'); continue }
+    if (PLATFORM_TYPE.test(part) && !aliases.has(part)) { open.add('other'); continue }
     const alias = aliases.get(part)
     if (alias) {
       literals.push(...alias.literals)

@@ -107,10 +107,27 @@ test('gallery: data embedded safely; frames sandboxed with their own policy', ()
   assert.match(frame, /Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'"/)
   assert.match(frame, /<x-tabs label="Plan">/)
   assert.match(frame, /src="\.\.\/\.\.\/assets\/acme-wc\/screens\.js"/)
+  assert.ok(frame.indexOf('screens.js') < frame.indexOf('<body>'), 'web components load in <head>')
+  const reactFrame = fs.readdirSync(path.join(gallery.outDir, 'frames/acme-ds')).find(f => f.endsWith('.html'))
+  const react = fs.readFileSync(path.join(gallery.outDir, 'frames/acme-ds', reactFrame), 'utf8')
+  assert.ok(react.indexOf('screens.js') > react.indexOf('<body>'), 'React loads after its root')
   for (const s of ['acme-ds', 'acme-wc']) {
     const js = fs.readFileSync(path.join(gallery.outDir, 'assets', s, 'screens.js'), 'utf8')
     assert.ok(js.length > 0)
     assert.doesNotMatch(js, /^import /m) // classic scripts, so they load in an opaque-origin frame
+  }
+})
+
+test('gallery: every system ships the licence notices of what it bundles', () => {
+  const react = fs.readFileSync(path.join(gallery.outDir, 'assets/acme-ds/LICENSES.txt'), 'utf8')
+  assert.match(react, /^react \d+\.\d+\.\d+ \(MIT\)$/m)
+  assert.match(react, /Copyright \(c\) Meta Platforms/)
+  assert.match(react, /^@acme\/ds /m)
+  assert.doesNotMatch(react, /dsnative-gallery|^dsnative /m, 'the virtual entry is not a package')
+  assert.match(fs.readFileSync(path.join(gallery.outDir, 'assets/acme-wc/LICENSES.txt'), 'utf8'), /^@acme\/wc /m)
+  for (const s of ['acme-ds', 'acme-wc']) {
+    assert.match(fs.readFileSync(path.join(gallery.outDir, 'assets', s, 'screens.js'), 'utf8'), /^\/\*! Third-party licences: LICENSES\.txt/)
+    assert.equal(data.systems.find(x => x.slug === s).licenses, `assets/${s}/LICENSES.txt`)
   }
 })
 

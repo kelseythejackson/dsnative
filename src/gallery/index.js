@@ -2,7 +2,8 @@
 //
 //   gallery/index.html                 the page, with every case's data embedded
 //   gallery/frames/<system>/<id>.html  one page per screen, shown in a sandboxed frame
-//   gallery/assets/<system>/           the design system's code once: screens.js, styles.css
+//   gallery/assets/<system>/           the design system's code once: screens.js, styles.css,
+//                                      and LICENSES.txt with the notice of every package in them
 //
 // Each eval folder sits in a workspace (<root>/.dsnative/eval/<time>), so its catalog and project
 // root are found from it. The design system is bundled once per system by its adapter (a React
@@ -13,6 +14,7 @@ import path from 'node:path'
 import { fontStyle } from '../fonts.js'
 import { fileURLToPath } from 'node:url'
 import { adapterForCatalog } from '../adapters/index.js'
+import { licenseNotices } from './licenses.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const pkg = JSON.parse(fs.readFileSync(path.join(here, '../../package.json'), 'utf8'))
@@ -43,8 +45,11 @@ export function slugFor(name, taken) {
   return slug
 }
 
-function framePage({ id, title, slug, body, htmlAttributes }) {
+function framePage({ id, title, slug, body, htmlAttributes, scriptInHead, scriptDefer }) {
   const attrs = htmlAttributes ? ` ${htmlAttributes}` : ''
+  // Custom-element libraries load in <head>, as apps include them (deferred when they are ES
+  // modules); React needs its root first.
+  const script = `<script${scriptDefer ? ' defer' : ''} src="../../assets/${slug}/screens.js"></script>`
   return `<!doctype html>
 <html lang="en" data-screen="${escAttr(id)}"${attrs}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="${FRAME_CSP}">
@@ -56,9 +61,8 @@ addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught',
 let lastHeight = 0
 const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
 addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
-</script></head>
-<body>${body}
-<script src="../../assets/${slug}/screens.js"></script>
+</script>${scriptInHead ? '\n' + script : ''}</head>
+<body>${body}${scriptInHead ? '' : '\n' + script}
 </body></html>
 `
 }
@@ -106,6 +110,11 @@ export async function buildGallery({ evalDirs, outDir, log = () => {} }) {
     const assetDir = path.join(out, 'assets', slug)
     fs.mkdirSync(assetDir, { recursive: true })
     for (const [name, content] of Object.entries(built.assets)) fs.writeFileSync(path.join(assetDir, name), content)
+    const notices = licenseNotices(built.inputs || [], { title: `${ds.name}'s gallery files (${Object.keys(built.assets).join(', ')})` })
+    fs.writeFileSync(path.join(assetDir, 'LICENSES.txt'), notices.text)
+    log(`  licences: ${notices.packages.length} packages in assets/${slug}/LICENSES.txt\n`)
+    if (notices.missing.length) log(`  warning: no licence file ships with ${notices.missing.join(', ')}; check their terms before publishing\n`)
+    if (notices.unpackaged.length) log(`  warning: ${notices.unpackaged.length} bundled file(s) belong to no package (${notices.unpackaged.map(f => path.basename(f)).slice(0, 3).join(', ')}${notices.unpackaged.length > 3 ? ', ...' : ''}); check their terms before publishing\n`)
     const frameDir = path.join(out, 'frames', slug)
     fs.mkdirSync(frameDir, { recursive: true })
 
@@ -115,7 +124,7 @@ export async function buildGallery({ evalDirs, outDir, log = () => {} }) {
       const buildErrors = code.trim() ? built.failed[r.id] || null : null
       let frame = null
       if (code.trim() && !buildErrors) {
-        fs.writeFileSync(path.join(frameDir, `${r.id}.html`), framePage({ id: r.id, title: caseTitle(r.id), slug, body: built.body({ id: r.id, code }), htmlAttributes: built.htmlAttributes }))
+        fs.writeFileSync(path.join(frameDir, `${r.id}.html`), framePage({ id: r.id, title: caseTitle(r.id), slug, body: built.body({ id: r.id, code }), htmlAttributes: built.htmlAttributes, scriptInHead: built.scriptInHead, scriptDefer: built.scriptDefer }))
         frame = `frames/${slug}/${r.id}.html`
       }
       return {
@@ -147,6 +156,7 @@ export async function buildGallery({ evalDirs, outDir, log = () => {} }) {
       name: ds.name,
       version: ds.version,
       label: adapter.label,
+      licenses: `assets/${slug}/LICENSES.txt`,
       model: summary.model,
       evaluatedAt: path.basename(dir).replace(/T(\d\d)-(\d\d)-(\d\d)$/, ' $1:$2'),
       summary: {
