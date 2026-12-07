@@ -4,10 +4,8 @@
 import { HTML_DEFAULTS, recognizesHtml, detectHtmlConfig } from './config.js'
 import { extractHtmlCatalog } from './catalog.js'
 import { createHtmlValidator } from './validate.js'
-
-const notYet = what => () => {
-  throw new Error(`${what} for web component (HTML) design systems is not built yet. The catalog and validator are; generation and rendering come next.`)
-}
+import { buildSystemPrompt, buildUserPrompt, buildFeedbackPrompt } from './prompt.js'
+import { renderHtmlScreen, previewHtmlScreen } from './render.js'
 
 export default {
   name: 'html',
@@ -21,7 +19,9 @@ export default {
   extractCatalog: extractHtmlCatalog,
 
   createValidator: createHtmlValidator,
-  prompts: { buildSystemPrompt: notYet('Generation'), buildUserPrompt: notYet('Generation'), buildFeedbackPrompt: notYet('Generation') },
-  render: notYet('Rendering'),
-  preview: notYet('The studio preview'),
+  prompts: { buildSystemPrompt, buildUserPrompt, buildFeedbackPrompt },
+  render: renderHtmlScreen,
+  preview: previewHtmlScreen,
+  /** Console errors while rendering: from the elements, not a framework. Not worth a retry. */
+  renderWarning: { rule: 'browser-warning', label: 'The browser console reported while rendering', retry: false },
 }

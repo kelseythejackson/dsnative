@@ -9,10 +9,11 @@ import { findTokenFilesIn, IGNORE } from '../../ingest/files.js'
 
 export const HTML_DEFAULTS = {
   // Native elements a screen may use around the custom elements: text, structure, lists, tables,
-  // media and links. Generic layout boxes (div, span) are left out on purpose: layout comes from
-  // the library's components and utility classes.
+  // media, links, and form for grouping fields that submit together. span is allowed as an inline
+  // wrapper (libraries put text in slots with it: <span slot="summary">); div is left out on
+  // purpose: layout comes from the library's components and utility classes.
   allowedHtmlElements: [
-    'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'section', 'article', 'header', 'footer', 'nav', 'main', 'aside',
+    'p', 'span', 'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'section', 'article', 'header', 'footer', 'nav', 'main', 'aside',
     'ul', 'ol', 'li', 'dl', 'dt', 'dd', 'figure', 'figcaption', 'blockquote', 'hr', 'br',
     'strong', 'em', 'b', 'i', 'small', 'code', 'kbd', 'pre', 'abbr', 'time', 'mark', 'sub', 'sup',
     'a', 'img', 'picture', 'source', 'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'colgroup', 'col',

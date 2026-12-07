@@ -17,6 +17,7 @@
 //   invalid-attribute-value a value outside the attribute's type (enum, number, boolean="false")
 //   unknown-slot           slot="x" where the parent element has no slot x, or no parent element
 //   missing-slot           a part the examples always put in one slot, put elsewhere
+//   ignored-content        text or children in an element with named slots only: never shown
 //   composition            a part outside the element it belongs in
 //   usually-set-prop       an attribute every example sets (a label, say) left out
 //   duplicate-id, missing-id-reference   ids, and for/labelledby/aria-* references to them
@@ -183,6 +184,20 @@ export function createHtmlValidator({ catalog, policy: override } = {}) {
         const got = (el.attrs || []).find(a => a.name === 'slot')?.value
         if (got !== slotValues[0]) {
           add({ rule: 'missing-slot', message: `<${tag}> goes in its parent's "${slotValues[0]}" slot in all ${u.occurrences} examples${got ? `, not "${got}"` : ''}.`, hint: `Add slot="${slotValues[0]}"; without it, it lands in the default slot.` }, at)
+        }
+      }
+
+      // Content an element never shows: with named slots only, whatever goes to the default slot
+      // (text, or children without slot="…") is not rendered. An element that declares no slots
+      // at all may just not document them, so it is left alone.
+      const slotNames = (comp.slots || []).map(s => s.name || '')
+      if (slotNames.length && !slotNames.includes('')) {
+        const stray = (el.childNodes || []).find(n => (n.nodeName === '#text' && n.value.trim()) || (n.tagName && !(n.attrs || []).some(a => a.name === 'slot')))
+        if (stray) {
+          const named = slotNames.map(n => `"${n}"`).join(', ')
+          const what = stray.tagName ? `<${stray.tagName}> without a slot attribute` : `the text "${stray.value.trim().replace(/\s+/g, ' ').slice(0, 40)}"`
+          const asAttr = ['value', 'label'].find(n => comp.props.some(p => p.name === n))
+          add({ rule: 'ignored-content', message: `<${tag}> has no default slot, so ${what} is never shown.`, hint: `${asAttr && !stray.tagName ? `Use the ${asAttr} attribute instead, or put` : 'Put'} content in one of its slots (${named}) with slot="…".` }, stray.sourceCodeLocation || at)
         }
       }
 

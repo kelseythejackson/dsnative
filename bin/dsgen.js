@@ -97,9 +97,8 @@ async function main() {
     const catalog = loadCatalog(path.resolve(cwd, flags.catalog || path.join(outDir, 'catalog.json')))
     const projectRoot = fs.existsSync(configPath) ? path.dirname(configPath) : cwd
     const policy = fs.existsSync(configPath) ? JSON.parse(fs.readFileSync(configPath, 'utf8')) : {}
-    const lang = flags.tsx ? 'tsx' : 'jsx'
     const pipeline = createPipeline({
-      catalog, projectRoot, policy, lang, model: flags.model, effort: flags.effort || 'medium',
+      catalog, projectRoot, policy, lang: flags.tsx ? 'tsx' : undefined, model: flags.model, effort: flags.effort || 'medium',
       maxRetries: flags['max-retries'] != null ? Number(flags['max-retries']) : 3, render: !flags['no-render'],
     })
     const log = flags.json ? () => {} : m => process.stderr.write(m)
@@ -112,7 +111,7 @@ async function main() {
     })
     await pipeline.dispose()
     const name = flags.name || slugify(description)
-    const files = writeResult(r, { dir: path.join(outDir, 'screens'), name, lang, description })
+    const files = writeResult(r, { dir: path.join(outDir, 'screens'), name, lang: pipeline.lang, description })
     if (flags.json) { console.log(JSON.stringify({ ...r, files }, null, 2)); process.exit(r.ok ? 0 : 2) }
     printResult(r, files)
     process.exit(r.ok && (!r.render || r.render.ok) ? 0 : 2)
@@ -131,7 +130,7 @@ async function main() {
     console.log(`Running ${cases.length} cases → ${path.relative(cwd, evalDir)}`)
     const { runEval } = await import('../src/eval.js')
     const { summary } = await runEval({
-      cases, catalog, projectRoot, outDir: evalDir, policy, lang: flags.tsx ? 'tsx' : 'jsx', model: flags.model,
+      cases, catalog, projectRoot, outDir: evalDir, policy, lang: flags.tsx ? 'tsx' : undefined, model: flags.model,
       effort: flags.effort || 'medium', maxRetries: flags['max-retries'] != null ? Number(flags['max-retries']) : 3,
       concurrency: Number(flags.concurrency || 3), log: m => process.stdout.write(m),
     })
@@ -147,8 +146,7 @@ async function main() {
     const opts = { model: flags.model, effort: flags.effort || 'medium', maxRetries: flags['max-retries'] != null ? Number(flags['max-retries']) : 3 }
     let screenPath = null
     if (cmd === 'run') {
-      const lang = flags.tsx ? 'tsx' : 'jsx'
-      const pipeline = createPipeline({ catalog: ws.catalog, projectRoot: ws.projectRoot, policy: ws.policy, lang, render: true, ...opts })
+      const pipeline = createPipeline({ catalog: ws.catalog, projectRoot: ws.projectRoot, policy: ws.policy, lang: flags.tsx ? 'tsx' : undefined, render: true, ...opts })
       const r = await pipeline.run(description, {
         onEvent: e => {
           if (e.type === 'request') process.stderr.write(`  · attempt ${e.attempt}: generating…`)
@@ -157,7 +155,7 @@ async function main() {
         },
       })
       await pipeline.dispose()
-      const files = writeResult(r, { dir: path.join(outDir, 'screens'), name: flags.name || `${slugify(description)}-${Date.now().toString(36)}`, lang, description })
+      const files = writeResult(r, { dir: path.join(outDir, 'screens'), name: flags.name || `${slugify(description)}-${Date.now().toString(36)}`, lang: pipeline.lang, description })
       printResult(r, files)
       if (flags['no-studio']) process.exit(r.ok && (!r.render || r.render.ok) ? 0 : 2)
       screenPath = path.relative(outDir, files.jsonPath)

@@ -81,7 +81,7 @@ Catalogs and configs record their `framework`; a catalog or config without the f
 | Adapter | Recognizes | Catalog from | Status |
 |---|---|---|---|
 | `react` | any React package (the fallback) | TypeScript declarations or react-docgen, Storybook stories, docs | catalog, validation, generation, render, studio |
-| `html` | a package with a Custom Elements Manifest (`custom-elements.json`), e.g. a Lit library | the manifest, attribute types from its `.d.ts` files, `html` code blocks in its docs, its utility-class stylesheets | catalog, validation; generation and rendering are next |
+| `html` | a package with a Custom Elements Manifest (`custom-elements.json`), e.g. a Lit library | the manifest, attribute types from its `.d.ts` files, `html` code blocks in its docs, its utility-class stylesheets | catalog, validation, generation, render, studio |
 
 For web components, `ingest` reads every custom element's attributes (named types such as
 `ButtonVariant` resolved to their values), events, slots, CSS parts and custom properties;
@@ -91,6 +91,13 @@ checks that against the examples; marks examples that use inline styles, scripts
 script and stylesheets a page loads to use the elements. Inline SVG icons are allowed inside the
 library's elements (`inlineSvgIcons`, on by default) when drawn with plain shape elements; an
 `<svg>` outside a component, or one holding `<foreignObject>` or `<script>`, is off-system.
+
+Generated web component screens are HTML fragments (`.html`). For the render check and the
+studio preview, the library's script is bundled once with esbuild (its bare imports, such as
+`lit`, resolved from the package) together with its stylesheets, and the fragment is loaded with
+them in headless Chromium. An element that throws while rendering fails the check; console
+errors and elements the script never defines come back as warnings. Libraries that inherit the
+page's font get a plain system font, standing in for the app's own page styles.
 
 ## How extraction works
 
@@ -125,6 +132,12 @@ node bin/dsgen.js eval evals/primer.json                                     # 1
 4. The final code is bundled with esbuild, wrapped in the system's providers, and mounted in
    headless Chromium; uncaught errors, React console errors, empty renders and renders that
    don't finish within 10 seconds are reported.
+
+For a web component library the prompt lists elements with their attributes, slots and
+placement rules, the allowed native elements, and the utility classes folded into families
+(`mn-gap--{0|1|2|3|4|6|8}*`, about 19k tokens for Minnow's 53 elements and 472 classes).
+`evals/minnow.json` holds 17 cases for Minnow: 12 it can build and 5 that need a component on its
+backlog (date picker, toast, avatar, pagination, drawer).
 
 Results go to `.dsgen/screens/` (code + JSON). `dsgen eval` writes `report.md` and
 `results.json` under `.dsgen/eval/<time>/`.
@@ -174,17 +187,18 @@ every violation has a line and column:
 | Rule | Catches |
 |---|---|
 | `unknown-element`, `disallowed-component` | custom elements the catalog doesn't have (with the closest names, or report a gap) and deprecated ones |
-| `raw-html`, `disallowed-element`, `not-a-fragment` | native elements outside `allowedHtmlElements` (`<button>` hints at the library's button); `<script>`, `<style>`, `<iframe>`…; whole documents |
+| `raw-html`, `disallowed-element`, `not-a-fragment` | native elements outside `allowedHtmlElements` (content, structure, tables, media, links, `span` and `form` by default; never `div`; `<button>` hints at the library's button); `<script>`, `<style>`, `<iframe>`…; whole documents |
 | `unknown-attribute`, `invalid-attribute-value` | attributes the element doesn't declare (global, `aria-*` and `data-*` are fine; a property without an attribute is called out), enum and number values, and `disabled="false"`, which turns a boolean attribute on |
 | `escape-hatch-attribute`, `inline-event-handler`, `unknown-class` | `style`, `onclick`, classes that aren't the library's utilities |
 | `composition`, `unknown-slot`, `missing-slot` | parts outside their element; `slot="x"` where the parent has no slot x; a part the examples always put in one slot (`<x-tab slot="tab">`) |
+| `ignored-content` | text or unslotted children inside an element with named slots only, which never show (sample text inside a textarea element whose value is an attribute) |
 | `html-syntax`, `unclosed-element` | self-closed custom elements (`<x-icon />` swallows what follows), duplicate attributes, stray end tags |
 | `inline-svg` | an `<svg>` outside a library element, or non-drawing elements inside one |
 | `duplicate-id`, `missing-id-reference` (warning) | ids, and `for`/`aria-describedby`/`form`… pointing at ids not in the screen |
 | `usually-set-prop` (warning / info), `no-components` | as for React |
 
-Run over Minnow's own docs, it passes 208 of the 210 examples ingest marks on-system (the two
-are whole-page snippets with `<html>`) and fails all 565 off-system ones.
+Run over Minnow's own docs, it passes 262 of the 264 examples ingest marks on-system (the two
+are whole-page snippets with `<html>`) and fails all 511 off-system ones.
 
 ## Security model
 

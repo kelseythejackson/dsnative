@@ -148,11 +148,9 @@ test('html: utility classes and runtime assets', () => {
   assert.equal(cat.tokens.length, 6)
 })
 
-test('html: the validator dispatches by framework; generation is not built yet and says so', async () => {
+test('html: the shared validator dispatches by framework', () => {
   const v = createValidator({ catalog: cat, projectRoot: root })
   assert.equal(v.validate('<x-button variant="primary">Go</x-button>', { lang: 'html' }).ok, true)
-  const { adapterForCatalog } = await import('../src/adapters/index.js')
-  assert.throws(() => adapterForCatalog(cat).prompts.buildSystemPrompt(cat), /Generation for web component \(HTML\) design systems is not built yet/)
 })
 
 test('html: inline SVG icons are on-system inside a component, drawn with plain shapes', () => {

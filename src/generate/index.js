@@ -6,7 +6,9 @@ import { OUTPUT_SCHEMA } from './schema.js'
 import { adapterForCatalog } from '../adapters/index.js'
 import { formatViolations } from '../validate/index.js'
 
-const RETRY_WARNINGS = new Set(['react-warning', 'usually-set-prop'])
+// Warnings worth another attempt: props the examples always set, plus the adapter's render
+// warnings when it says they are the code's fault (React's own are).
+const DEFAULT_RENDER_WARNING = { rule: 'react-warning', label: 'React reported while rendering', retry: true }
 
 export const DEFAULT_MODEL = 'claude-opus-5-5'
 
@@ -87,7 +89,10 @@ export async function generateScreen({
 }) {
   const t0 = Date.now()
   // The framework's own wording for the system prompt, the request and the retry feedback.
-  const { buildSystemPrompt, buildUserPrompt, buildFeedbackPrompt } = adapterForCatalog(catalog).prompts
+  const adapter = adapterForCatalog(catalog)
+  const { buildSystemPrompt, buildUserPrompt, buildFeedbackPrompt } = adapter.prompts
+  const renderWarning = adapter.renderWarning || DEFAULT_RENDER_WARNING
+  const RETRY_WARNINGS = new Set(['usually-set-prop', ...(renderWarning.retry ? [renderWarning.rule] : [])])
   system ||= buildSystemPrompt(catalog, { policy, lang })
   const messages = [{ role: 'user', content: [{ type: 'text', text: buildUserPrompt(description, { lang }) }] }]
   let usage = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
@@ -114,14 +119,14 @@ export async function generateScreen({
       result = { ok: out.status === 'unsupported', errors: 0, warnings: 0, violations: [] }
     } else {
       result = validator.validate(out.code)
-      // Only compliant code is worth rendering. A crash blocks; React's console errors
-      // (bad nesting, missing keys) are warnings that still earn a retry.
+      // Only compliant code is worth rendering. A crash blocks; console errors (React's: bad
+      // nesting, missing keys) are warnings, which earn a retry when the adapter says so.
       if (result.ok && renderCheck) {
         onEvent({ type: 'render', attempt })
         render = await renderCheck(out.code)
         const extra = [
           ...render.errors.map(e => ({ rule: 'render-error', severity: 'error', message: `Rendering failed: ${e.message}`, line: null, column: null })),
-          ...render.warnings.map(w => ({ rule: 'react-warning', severity: 'warning', message: `React reported while rendering: ${cleanReactMessage(w.message)}`, line: null, column: null })),
+          ...render.warnings.map(w => ({ rule: renderWarning.rule, severity: 'warning', message: `${renderWarning.label}: ${cleanReactMessage(w.message)}`, line: null, column: null })),
         ]
         const violations = [...result.violations, ...extra]
         const errors = violations.filter(v => v.severity === 'error').length
@@ -134,9 +139,8 @@ export async function generateScreen({
     // for React warnings must never replace compliant code with something worse.
     if (!last || score(candidate) >= score(last)) last = candidate
     onEvent({ type: 'validated', attempt, ok: result.ok, errors: result.errors })
-    // Warnings worth another attempt: React's own, and props the examples always set.
-    const reactWarnings = result.violations.some(v => v.severity === 'warning' && RETRY_WARNINGS.has(v.rule))
-    if ((result.ok && !reactWarnings) || attempt > maxRetries) break
+    const retryWarnings = result.violations.some(v => v.severity === 'warning' && RETRY_WARNINGS.has(v.rule))
+    if ((result.ok && !retryWarnings) || attempt > maxRetries) break
 
     // Feed the violations back. Keep the whole assistant turn (thinking included).
     messages.push({ role: 'assistant', content: message.content })

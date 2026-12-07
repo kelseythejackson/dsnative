@@ -22,6 +22,8 @@ export default {
   createValidator,
   prompts: { buildSystemPrompt, buildUserPrompt, buildFeedbackPrompt },
   render: renderReactScreen,
+  /** React's console errors while rendering (bad nesting, missing keys): warnings worth a retry. */
+  renderWarning: { rule: 'react-warning', label: 'React reported while rendering', retry: true },
 
   /** What the studio's preview frame loads: body markup, one script and the bundled CSS. */
   async preview(code, { catalog, projectRoot, lang, providers } = {}) {

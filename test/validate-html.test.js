@@ -105,8 +105,30 @@ test('html validate: composition and slots', () => {
   // The examples always put <x-tab> in the "tab" slot.
   assert.match(find(TABS.replace(' slot="tab"', ''), 'missing-slot').hint, /slot="tab"/)
   // Slot names come from the parent element.
-  assert.match(find('<x-button><span slot="end">→</span>Go</x-button>', 'unknown-slot').hint, /start/)
+  assert.match(find('<x-button><strong slot="end">→</strong>Go</x-button>', 'unknown-slot').hint, /start/)
   assert.match(find('<p><x-button slot="start">Go</x-button></p>', 'unknown-slot').message, /parent <p>/)
+})
+
+test('html validate: content an element never shows', () => {
+  // A field with named slots only: text or unslotted children in it go nowhere.
+  const field = { ...cat.components['x-button'], id: 'x-field', tag: 'x-field', parentId: null, rules: null, usage: null, usuallySet: undefined,
+    slots: [{ name: 'label' }, { name: 'hint' }], props: [{ name: 'value', kind: 'string' }, { name: 'label', kind: 'string' }] }
+  const vf = createHtmlValidator({ catalog: { ...cat, components: { ...cat.components, 'x-field': field } } })
+  const hit = code => vf.validate(code).violations.find(x => x.rule === 'ignored-content')
+  const text = hit('<x-field label="Bio">Hiking and coffee.</x-field>')
+  assert.equal(text.severity, 'error')
+  assert.match(text.message, /<x-field> has no default slot, so the text "Hiking and coffee\." is never shown/)
+  assert.match(text.hint, /Use the value attribute instead, or put content in one of its slots \("label", "hint"\)/)
+  assert.match(hit('<x-field><p>Hi</p></x-field>').message, /<p> without a slot attribute/)
+  assert.equal(hit('<x-field value="Hiking"><strong slot="hint">Short.</strong>\n  <!-- note --></x-field>'), undefined)
+  // A default slot takes anything; an element that documents no slots is left alone.
+  assert.equal(rules('<x-button>Go</x-button>').includes('ignored-content'), false)
+  assert.equal(rules(TABS.replace('<p>First</p>', 'First')).includes('ignored-content'), false)
+})
+
+test('html validate: span and form are allowed by default, div is not', () => {
+  assert.deepEqual(rules('<form><span class="x-stack"><x-button>Go</x-button></span></form>'), [])
+  assert.ok(rules('<div><x-button>Go</x-button></div>').includes('raw-html'))
 })
 
 test('html validate: inline SVG icons', () => {

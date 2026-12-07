@@ -112,7 +112,7 @@ export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400,
         const ds = catalog.designSystem
         const allowed = Object.values(catalog.components).filter(c => c.allowed)
         return send(res, 200, {
-          designSystem: { name: ds.name, version: ds.version, framework: adapter.name }, langs: adapter.langs, defaultLang: adapter.defaultLang, components: allowed.length,
+          designSystem: { name: ds.name, version: ds.version, framework: adapter.name }, langs: adapter.langs, defaultLang: adapter.defaultLang, renderWarningRule: adapter.renderWarning?.rule || 'react-warning', components: allowed.length,
           tokens: catalog.tokens.length, model: model || 'claude-opus-5-5', maxRetries, busy,
           screens: listScreens(), evals: listEvals().map(e => ({ stamp: e.stamp, summary: e.summary })),
         })
