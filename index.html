@@ -238,7 +238,7 @@ function render() {
   const m = S.summary
   $('#tiles').innerHTML = [
     ['Passed first time', `${m.firstAttempt}/${m.cases}`, `${pct(m.firstAttempt, m.cases)} with no feedback`],
-    ['Passed after retries', `${m.afterRetries}/${m.cases}`, `${m.avgAttempts} attempts on average`],
+    ['Passed after retries', `${m.afterRetries}/${m.cases}`, m.avgAttempts === 1 ? 'every one on its first attempt' : `${m.avgAttempts} attempts on average`],
     ['Rendered cleanly', `${m.renders}/${m.withCode}`, 'in headless Chromium'],
     ['Gaps named', `${m.gapsCorrect}/${m.gapCases}`, 'requests the library can\'t meet'],
     ['Cost per screen', m.costPerScreen != null ? `$${m.costPerScreen.toFixed(2)}` : '–', `${esc(S.model)}, retries included`],
