@@ -150,6 +150,7 @@
   .gapc p { margin: 6px 0 0; color: var(--muted); font-size: 13px }
   .note { margin: 14px; padding: 14px 16px; border-radius: var(--r-md); background: var(--surface2); font-size: 13.5px }
   .note.ok { background: var(--pass-soft) }
+  #frame-missing { margin: 14px }
   .note.served { margin: 0 0 18px; background: var(--gap-soft); border: 1px solid color-mix(in srgb, var(--gap) 35%, transparent) }
   .kv { display: grid; grid-template-columns: 160px 1fr; padding: 4px 20px 12px; font-size: 13.5px; margin: 0 }
   .kv dt, .kv dd { padding: 10px 0; border-bottom: 1px solid var(--border); margin: 0 }
@@ -271,7 +272,8 @@ function renderCase() {
       <div class="card-head"><span class="title">Result</span><span class="spacer"></span>
         <div class="seg" role="group" aria-label="Preview width"><button data-v="desktop" aria-pressed="${state.view === 'desktop'}">Desktop</button><button data-v="mobile" aria-pressed="${state.view === 'mobile'}">Mobile</button></div></div>
       ${c.frame
-        ? `<div class="frame-wrap ${state.view}"><iframe title="${esc(title(c))}, rendered" sandbox="allow-scripts" src="${esc(c.frame)}" loading="lazy"></iframe></div>`
+        ? `<div class="frame-wrap ${state.view}"><iframe title="${esc(title(c))}, rendered" sandbox="allow-scripts" src="${esc(c.frame)}"></iframe></div>
+           <div class="note served" id="frame-missing" hidden>The preview hasn't loaded here. Some browser extensions and privacy settings block pages inside a page. <a href="${esc(c.frame)}" target="_blank" rel="noopener">Open this screen on its own</a>.</div>`
         : `<div class="notbuilt">This screen could not be bundled for the gallery:\n${esc(c.buildErrors.join('\n'))}</div>`}
     </div>
     <div class="card">
@@ -279,6 +281,7 @@ function renderCase() {
         ${state.tab === 'code' ? '<button class="copy" id="copy">Copy code</button>' : ''}</div>
       <div class="pane">${pane(c)}</div>
     </div>`
+  watchFrame()
   $('#detail').querySelectorAll('[data-v]').forEach(b => b.onclick = () => { state.view = b.dataset.v; renderCase() })
   $('#detail').querySelectorAll('[data-t]').forEach(b => b.onclick = () => { state.tab = b.dataset.t; renderCase() })
   const copy = $('#copy')
@@ -318,10 +321,20 @@ function pane(c) {
   </dl>`
 }
 
+// A frame that never reports back was blocked or failed to load: say so, and link to it.
+function watchFrame() {
+  const f = document.querySelector('#detail iframe')
+  if (!f || location.protocol === 'file:') return
+  setTimeout(() => { if (f.isConnected && !f.dataset.reported) $('#frame-missing').hidden = false }, 6000)
+}
+
 // Frames report their height so a screen shows whole; only our own frame's messages count.
 addEventListener('message', e => {
   const f = document.querySelector('#detail iframe')
   if (!f || e.source !== f.contentWindow || e.data?.type !== 'dsnative-frame') return
+  f.dataset.reported = '1'
+  const missing = $('#frame-missing')
+  if (missing) missing.hidden = true
   const h = Math.max(320, Math.min(2400, Number(e.data.height) || 0))
   f.style.height = h + 'px'
 })
