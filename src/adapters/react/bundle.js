@@ -30,7 +30,8 @@ export function pickProviders(catalog, override) {
     .sort((a, b) => (/theme/i.test(b.name) ? 1 : 0) - (/theme/i.test(a.name) ? 1 : 0) || a.name.localeCompare(b.name))
 }
 
-function entrySource(providers, { mountId = 'root', hooks = true } = {}) {
+/** Import lines for the providers, and the JSX that opens and closes them around a screen. */
+function providerParts(providers) {
   const byPath = new Map()
   for (const p of providers) {
     if (!byPath.has(p.importPath)) byPath.set(p.importPath, [])
@@ -38,8 +39,11 @@ function entrySource(providers, { mountId = 'root', hooks = true } = {}) {
   }
   const imports = [...byPath].map(([src, names], i) => `import { ${names.map((n, j) => `${n} as P${i}_${j}`).join(', ')} } from ${JSON.stringify(src)}`)
   const aliases = [...byPath].flatMap(([, names], i) => names.map((_, j) => `P${i}_${j}`))
-  const open = aliases.map(a => `<${a}>`).join('')
-  const close = [...aliases].reverse().map(a => `</${a}>`).join('')
+  return { imports, open: aliases.map(a => `<${a}>`).join(''), close: [...aliases].reverse().map(a => `</${a}>`).join('') }
+}
+
+function entrySource(providers, { mountId = 'root', hooks = true } = {}) {
+  const { imports, open, close } = providerParts(providers)
   return `
 import * as React from 'react'
 import { createRoot } from 'react-dom/client'
@@ -98,5 +102,68 @@ export async function bundleScreen(code, { catalog, projectRoot = process.cwd(),
   } catch (e) {
     const errors = (e.errors || [{ text: e.message }]).map(x => ({ kind: 'build', message: x.text, line: x.location?.line ?? null }))
     return { js: '', css: '', errors, providers: provs.map(p => p.id) }
+  }
+}
+
+/**
+ * Several screens in one script, for a static gallery: the library is bundled once, each screen
+ * is loaded lazily (a screen whose module throws breaks only itself), and the page picks one with
+ * <html data-screen="id">. Minified, production React. Returns { js, css, errors, failed } where
+ * `failed` maps the ids of screens that did not build to their errors; they are left out.
+ */
+export async function bundleScreenSet(screens, { catalog, projectRoot = process.cwd(), providers } = {}) {
+  const provs = pickProviders(catalog, providers)
+  const allowed = allowedImports(catalog)
+  const failed = {}
+  const build = async list => {
+    const byId = new Map(list.map(s => [s.id, s]))
+    const { imports, open, close } = providerParts(provs)
+    const entry = `
+import * as React from 'react'
+import { createRoot } from 'react-dom/client'
+${imports.join('\n')}
+const screens = {
+${list.map(s => `  ${JSON.stringify(s.id)}: () => import(${JSON.stringify('dsgen:screen/' + s.id)}),`).join('\n')}
+}
+const report = (kind, error) => { const r = (window.__dsgen ||= { errors: [] }); r.errors.push({ kind, message: String(error && error.message || error) }) }
+const load = screens[document.documentElement.dataset.screen]
+if (!load) report('missing', 'No such screen in this bundle.')
+else load().then(m => {
+  const Screen = m.default
+  createRoot(document.getElementById('root'), { onUncaughtError: e => report('uncaught', e), onCaughtError: e => report('caught', e) })
+    .render(${open}<Screen />${close})
+}, e => report('uncaught', e))
+`
+    const plugin = {
+      name: 'dsgen-screens',
+      setup(b) {
+        b.onResolve({ filter: /^dsgen:screen\// }, args => ({ path: args.path.slice('dsgen:screen/'.length), namespace: 'dsgen' }))
+        b.onResolve({ filter: /.*/, namespace: 'dsgen' }, args => (allowed.has(args.path) ? undefined : { errors: [{ text: `Import '${args.path}' is outside the catalog and was not bundled.` }] }))
+        b.onLoad({ filter: /.*/, namespace: 'dsgen' }, args => { const s = byId.get(args.path); return { contents: s.code, loader: s.lang === 'tsx' ? 'tsx' : 'jsx', resolveDir: projectRoot } })
+      },
+    }
+    const result = await esbuild.build({
+      stdin: { contents: entry, loader: 'jsx', resolveDir: projectRoot, sourcefile: 'dsgen-gallery.jsx' },
+      bundle: true, write: false, outdir: path.join(projectRoot, '.dsgen', 'out'), format: 'iife', platform: 'browser',
+      jsx: 'automatic', minify: true, legalComments: 'none', logLevel: 'silent',
+      define: { 'process.env.NODE_ENV': '"production"' },
+      loader: { '.css': 'css', '.svg': 'dataurl', '.png': 'dataurl', '.woff': 'dataurl', '.woff2': 'dataurl' },
+      plugins: [plugin],
+    })
+    return { js: result.outputFiles.find(f => f.path.endsWith('.js'))?.text || '', css: result.outputFiles.find(f => f.path.endsWith('.css'))?.text || '' }
+  }
+  // Screens that do not build on their own are left out, so the rest still make a bundle.
+  const ok = []
+  for (const s of screens) {
+    if (!s.code?.trim()) { failed[s.id] = ['No code.']; continue }
+    const one = await bundleScreen(s.code, { catalog, projectRoot, lang: s.lang, providers, cssMode: 'empty' })
+    if (one.errors.length) failed[s.id] = one.errors.map(e => e.message)
+    else ok.push(s)
+  }
+  if (!ok.length) return { js: '', css: '', errors: [], failed }
+  try {
+    return { ...(await build(ok)), errors: [], failed }
+  } catch (e) {
+    return { js: '', css: '', errors: (e.errors || [{ text: e.message }]).map(x => ({ kind: 'build', message: x.text })), failed }
   }
 }

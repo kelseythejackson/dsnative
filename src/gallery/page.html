@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dsgen gallery</title>
+<meta name="description" content="Screens generated from a design system's own catalog, checked by a validator and rendered before anyone sees them.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono&family=Instrument+Sans:wght@500;600&family=Manrope:wght@400;600;700&display=swap">
+<script>(() => { const t = localStorage.getItem('dsgen-theme'); if (t) document.documentElement.dataset.theme = t })()</script>
+<style>
+  /* dsgen / Soft Studio tokens, as in the studio */
+  :root {
+    color-scheme: light;
+    --board: #ECE8FC; --bg: #F6F4FF; --surface: #FFFFFF; --surface2: #EFEBFF;
+    --text: #231B45; --muted: #6B6490; --border: #DDD6F5;
+    --primary: #5B3FD6; --primary-hover: #4A30BF; --on-primary: #FFFFFF;
+    --secondary: #DDF5EA; --on-secondary: #1C4D3A; --accent: #FF8FAB;
+    --pass: #1E9E6A; --gap: #C9711E; --fail: #D93F5C; --info: #3F7FE0;
+    --code-bg: #2A2150; --code-text: #E6E1FF; --code-line: #8C84B8;
+    --focus: #B7A6FF;
+    --shadow: 0 10px 28px -6px rgb(91 63 214 / .14);
+    --tint: 12%;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --board: #110D22; --bg: #17122C; --surface: #211A3D; --surface2: #2A2250;
+    --text: #EFEBFF; --muted: #A79FCB; --border: #3B3266;
+    --primary: #A08BFF; --primary-hover: #B6A6FF; --on-primary: #170F33;
+    --secondary: #173D31; --on-secondary: #9FEACB; --accent: #FF94B0;
+    --pass: #4FD39A; --gap: #F2A85E; --fail: #FF7D95; --info: #7EABFF;
+    --code-bg: #0E0A1D; --code-text: #E6E1FF; --code-line: #6E678F;
+    --focus: #D2C6FF;
+    --shadow: 0 10px 28px -6px rgb(0 0 0 / .45);
+    --tint: 20%;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --board: #110D22; --bg: #17122C; --surface: #211A3D; --surface2: #2A2250;
+      --text: #EFEBFF; --muted: #A79FCB; --border: #3B3266;
+      --primary: #A08BFF; --primary-hover: #B6A6FF; --on-primary: #170F33;
+      --secondary: #173D31; --on-secondary: #9FEACB; --accent: #FF94B0;
+      --pass: #4FD39A; --gap: #F2A85E; --fail: #FF7D95; --info: #7EABFF;
+      --code-bg: #0E0A1D; --code-text: #E6E1FF; --code-line: #6E678F;
+      --focus: #D2C6FF;
+      --shadow: 0 10px 28px -6px rgb(0 0 0 / .45);
+      --tint: 20%;
+    }
+  }
+  :root {
+    --pass-soft: color-mix(in srgb, var(--pass) var(--tint), var(--surface));
+    --fail-soft: color-mix(in srgb, var(--fail) var(--tint), var(--surface));
+    --gap-soft: color-mix(in srgb, var(--gap) var(--tint), var(--surface));
+    --r-sm: 10px; --r-md: 14px; --r-lg: 22px; --r-pill: 999px;
+    --display: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+    --body: "Manrope", ui-sans-serif, system-ui, sans-serif;
+    --mono: "DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  * { box-sizing: border-box }
+  body { margin: 0; font: 400 14px/1.55 var(--body); color: var(--text); background: var(--bg); -webkit-font-smoothing: antialiased }
+  button { font: inherit; color: inherit; cursor: pointer }
+  a { color: var(--primary) }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px }
+  code { font-family: var(--mono); font-size: 12.5px; background: var(--surface2); padding: 1px 6px; border-radius: 6px }
+
+  header { display: flex; align-items: center; gap: 14px; padding: 12px 28px; background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 2 }
+  .brand { font: 600 21px/1 var(--display); letter-spacing: -.02em; display: flex; align-items: baseline; gap: 8px }
+  .brand small { font: 12px var(--mono); color: var(--muted); letter-spacing: 0 }
+  .spacer { flex: 1 }
+  .repo { font-size: 13px; font-weight: 600; text-decoration: none; color: var(--muted); border: 1px solid var(--border); border-radius: var(--r-pill); padding: 7px 14px }
+  .repo:hover { color: var(--primary); border-color: var(--primary) }
+  .theme { border: 1px solid var(--border); background: var(--surface); border-radius: var(--r-pill); width: 34px; height: 34px; display: grid; place-items: center; color: var(--muted) }
+  .theme:hover { color: var(--primary); border-color: var(--primary) }
+  .theme svg { width: 16px; height: 16px }
+
+  .wrap { max-width: 1400px; margin: 0 auto; padding: 0 28px 48px }
+  .intro { padding: 44px 0 28px; display: grid; gap: 14px; max-width: 760px }
+  .intro h1 { margin: 0; font: 500 46px/1.04 var(--display); letter-spacing: -.03em }
+  .intro p { margin: 0; color: var(--muted); font-size: 16px; line-height: 1.6 }
+
+  .systems { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px }
+  .system { border: 1px solid var(--border); background: var(--surface); border-radius: var(--r-lg); padding: 12px 18px; text-align: left; display: grid; gap: 2px; min-width: 220px }
+  .system b { font: 600 16px var(--display) }
+  .system span { font-size: 12.5px; color: var(--muted) }
+  .system:hover { border-color: var(--primary) }
+  .system[aria-pressed="true"] { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary), var(--shadow) }
+
+  .tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; margin-bottom: 22px }
+  .tile { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 16px 18px; box-shadow: var(--shadow) }
+  .tile .lbl { color: var(--muted); font-size: 12.5px; font-weight: 600 }
+  .tile .val { font: 600 28px/1.05 var(--display); letter-spacing: -.015em; margin-top: 8px }
+  .tile .sub { color: var(--muted); font-size: 12px; margin-top: 4px }
+
+  .layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 18px; align-items: start }
+  .list { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 8px; box-shadow: var(--shadow); position: sticky; top: 76px; max-height: calc(100vh - 96px); overflow: auto }
+  .group { font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 12px 12px 6px }
+  .item { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 9px 12px; border-radius: var(--r-md) }
+  .item:hover { background: var(--bg) }
+  .item[aria-current="true"] { background: var(--surface2) }
+  .item .t { font-size: 13.5px; font-weight: 600 }
+  .item .m { font-size: 12px; color: var(--muted); margin-top: 2px; display: flex; gap: 6px; align-items: center }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; background: var(--muted) }
+  .dot.ok { background: var(--pass) } .dot.retry { background: var(--info) } .dot.gap { background: var(--gap) } .dot.bad { background: var(--fail) }
+
+  .detail { display: grid; gap: 16px; min-width: 0 }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow); overflow: hidden; min-width: 0 }
+  .ask { padding: 20px 24px; display: grid; gap: 10px }
+  .ask .label { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted) }
+  .ask blockquote { margin: 0; font: 500 19px/1.45 var(--display); letter-spacing: -.005em }
+  .badges { display: flex; gap: 8px; flex-wrap: wrap }
+  .badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; padding: 3px 11px; border-radius: var(--r-pill); background: var(--surface2); color: var(--muted) }
+  .badge.ok { background: var(--pass-soft); color: var(--pass) } .badge.gap { background: var(--gap-soft); color: var(--gap) } .badge.bad { background: var(--fail-soft); color: var(--fail) }
+  .card-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px; flex-wrap: wrap }
+  .card-head .title { font: 600 17px var(--display); padding-left: 6px }
+  .seg { display: inline-flex; gap: 2px; background: var(--surface2); border-radius: var(--r-pill); padding: 3px }
+  .seg button { border: 0; background: transparent; padding: 6px 13px; border-radius: var(--r-pill); color: var(--muted); font-size: 13px; font-weight: 600 }
+  .seg button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary) }
+  .frame-wrap { background: var(--board); border-top: 1px solid var(--border); display: flex; justify-content: center; padding: 0 }
+  .frame-wrap.mobile { padding: 20px 0 }
+  iframe { border: 0; width: 100%; height: 560px; background: #fff; display: block; transition: width .25s ease }
+  .frame-wrap.mobile iframe { width: 390px; border-radius: 18px; box-shadow: var(--shadow) }
+  .notbuilt { padding: 28px; color: var(--fail); font: 12.5px/1.7 var(--mono); white-space: pre-wrap; border-top: 1px solid var(--border) }
+
+  .pane { border-top: 1px solid var(--border); max-height: 640px; overflow: auto }
+  pre.code { margin: 0; background: var(--code-bg); color: var(--code-text); font: 12.5px/1.9 var(--mono); padding: 14px 0; counter-reset: ln }
+  pre.code .ln { display: block; padding: 0 18px 0 58px; position: relative; white-space: pre-wrap; word-break: break-word }
+  pre.code .ln::before { counter-increment: ln; content: counter(ln); position: absolute; left: 0; width: 36px; text-align: right; color: var(--code-line) }
+  pre.code .ln.err { background: rgb(217 63 92 / .22); box-shadow: inset 3px 0 #FF7D95 }
+  .k { color: #C9B8FF } .s { color: #9FEACB } .c { color: #8C84B8; font-style: italic } .tg { color: #A9C7FF } .n { color: #FFC48A } .at { color: #FFB3C7 }
+  .copy { margin-left: auto; border: 1px solid var(--border); background: var(--surface); border-radius: var(--r-pill); padding: 6px 13px; font-size: 12.5px; font-weight: 600; color: var(--muted) }
+  .copy:hover { color: var(--primary); border-color: var(--primary) }
+
+  .att { margin: 14px; border: 1px solid var(--border); border-left: 3px solid var(--muted); border-radius: var(--r-md); padding: 14px 16px; display: grid; gap: 8px }
+  .att.ok { border-left-color: var(--pass) } .att.bad { border-left-color: var(--fail) }
+  .att + .att { margin-top: 0 }
+  .att .h { display: flex; gap: 10px; align-items: center; font-weight: 700 }
+  .att .h .sub { font-weight: 400; color: var(--muted); font-size: 12.5px }
+  .issue { display: grid; gap: 2px; font-size: 13px }
+  .issue .rule { font: 12.5px var(--mono); color: var(--fail) } .issue.warning .rule { color: var(--gap) }
+  .issue .hint { color: var(--muted); font-size: 12.5px }
+  .att details summary { font-size: 12.5px; color: var(--primary); cursor: pointer; font-weight: 600 }
+  .att details pre.code { border-radius: var(--r-sm); margin-top: 8px; max-height: 420px; overflow: auto }
+  .gapc { margin: 14px; padding: 16px 18px; border: 1px solid var(--border); border-left: 3px solid var(--gap); border-radius: var(--r-md) }
+  .gapc + .gapc { margin-top: 0 }
+  .gapc b { display: block; font: 600 16px/1.3 var(--display); margin-top: 8px }
+  .gapc p { margin: 6px 0 0; color: var(--muted); font-size: 13px }
+  .note { margin: 14px; padding: 14px 16px; border-radius: var(--r-md); background: var(--surface2); font-size: 13.5px }
+  .note.ok { background: var(--pass-soft) }
+  .note.served { margin: 0 0 18px; background: var(--gap-soft); border: 1px solid color-mix(in srgb, var(--gap) 35%, transparent) }
+  .kv { display: grid; grid-template-columns: 160px 1fr; padding: 4px 20px 12px; font-size: 13.5px; margin: 0 }
+  .kv dt, .kv dd { padding: 10px 0; border-bottom: 1px solid var(--border); margin: 0 }
+  .kv dt { color: var(--muted) }
+  footer { color: var(--muted); font-size: 12.5px; padding: 28px 0 0; display: flex; gap: 16px; flex-wrap: wrap }
+
+  @media (max-width: 1100px) { .tiles { grid-template-columns: repeat(3, 1fr) } }
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr } .list { position: static; max-height: 320px } .system { flex: 1 1 100% }
+    .tiles { grid-template-columns: repeat(2, 1fr) } .intro h1 { font-size: 34px } .wrap, header { padding-left: 16px; padding-right: 16px }
+    .frame-wrap.mobile iframe { width: 100% }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">dsgen <small>gallery</small></div>
+  <div class="spacer"></div>
+  <a class="repo" id="repo" hidden>Source</a>
+  <button class="theme" id="theme" aria-label="Switch colour theme" title="Switch colour theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+</header>
+<div class="wrap">
+  <section class="intro">
+    <h1>Screens built only from the design system.</h1>
+    <p>Each screen here was generated by a model from a catalog dsgen extracted from the library itself, checked by a validator, retried with the validator's feedback when it broke a rule, and rendered in a headless browser. Nothing was edited by hand. When a request needed something the library doesn't have, the model was expected to say so rather than fake it, and those cases are here too.</p>
+  </section>
+  <div class="note served" id="served" hidden>Opened from a file, so the previews stay blank: browsers won't let a sandboxed frame load local scripts. Serve the folder instead, for example <code>npx serve .</code> or <code>python3 -m http.server</code> in it, or publish it to any static host.</div>
+  <div class="systems" id="systems" role="group" aria-label="Design system"></div>
+  <div class="tiles" id="tiles"></div>
+  <div class="layout">
+    <nav class="list" id="list" aria-label="Screens"></nav>
+    <div class="detail" id="detail"></div>
+  </div>
+  <footer id="footer"></footer>
+</div>
+<script id="data" type="application/json">/*DATA*/</script>
+<script>
+const DATA = JSON.parse(document.getElementById('data').textContent)
+const $ = s => document.querySelector(s)
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const state = { system: null, kase: null, view: 'desktop', tab: 'code' }
+
+$('#theme').onclick = () => {
+  const dark = getComputedStyle(document.documentElement).colorScheme === 'dark'
+  const next = dark ? 'light' : 'dark'
+  document.documentElement.dataset.theme = next; localStorage.setItem('dsgen-theme', next)
+}
+if (location.protocol === 'file:') $('#served').hidden = false
+if (DATA.repository) { const a = $('#repo'); a.href = DATA.repository; a.hidden = false; a.rel = 'noopener' }
+
+// Comments, strings, tags, keywords, numbers, attributes: enough for JSX, TSX and HTML.
+function highlight(line) {
+  const re = /(\/\/.*$|\/\*.*?\*\/|<!--.*?-->)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)|(<\/?[A-Za-z][\w.-]*)|\b(import|from|export|default|function|return|const|let|var|if|else|true|false|null|undefined|new|type|interface|as)\b|(\b\d+(?:\.\d+)?\b)|(\b[a-zA-Z-]+(?==))/g
+  let out = '', last = 0, m
+  while ((m = re.exec(line))) {
+    out += esc(line.slice(last, m.index))
+    const cls = m[1] ? 'c' : m[2] ? 's' : m[3] ? 'tg' : m[4] ? 'k' : m[5] ? 'n' : 'at'
+    out += `<span class="${cls}">${esc(m[0])}</span>`
+    last = m.index + m[0].length
+  }
+  return out + esc(line.slice(last))
+}
+const codeHtml = (code, errLines = new Set()) => `<pre class="code">${code.split('\n').map((l, i) => `<span class="ln${errLines.has(i + 1) ? ' err' : ''}">${highlight(l) || ' '}</span>`).join('')}</pre>`
+
+const title = c => c.title
+const outcome = c => {
+  if (!c.finalOk) return { cls: 'bad', text: 'still failing' }
+  if (c.kind === 'gap') return c.gapCorrect ? { cls: 'gap', text: 'gap named' } : { cls: 'bad', text: 'gap missed' }
+  return c.attempts.length > 1 ? { cls: 'retry', text: `fixed on attempt ${c.attempts.length}` } : { cls: 'ok', text: 'passed first time' }
+}
+const pct = (n, of) => of ? Math.round((n / of) * 100) + '%' : '–'
+
+function route() {
+  const [s, k] = decodeURIComponent(location.hash.slice(1)).split('/')
+  state.system = DATA.systems.find(x => x.slug === s) || DATA.systems[0]
+  state.kase = state.system?.cases.find(x => x.id === k) || state.system?.cases[0]
+  render()
+}
+addEventListener('hashchange', route)
+const go = (s, k) => { location.hash = `${s}/${k || ''}` }
+
+function render() {
+  const S = state.system
+  if (!S) { $('#detail').innerHTML = '<div class="card note">No eval results in this gallery.</div>'; return }
+  $('#systems').innerHTML = DATA.systems.map(x => `<button class="system" aria-pressed="${x === S}" data-s="${esc(x.slug)}"><b>${esc(x.name)}</b><span>${esc(x.label)} · ${x.cases.length} screens</span></button>`).join('')
+  $('#systems').querySelectorAll('.system').forEach(b => b.onclick = () => go(b.dataset.s))
+  const m = S.summary
+  $('#tiles').innerHTML = [
+    ['Passed first time', `${m.firstAttempt}/${m.cases}`, `${pct(m.firstAttempt, m.cases)} with no feedback`],
+    ['Passed after retries', `${m.afterRetries}/${m.cases}`, m.avgAttempts === 1 ? 'every one on its first attempt' : `${m.avgAttempts} attempts on average`],
+    ['Rendered cleanly', `${m.renders}/${m.withCode}`, 'in headless Chromium'],
+    ['Gaps named', `${m.gapsCorrect}/${m.gapCases}`, 'requests the library can\'t meet'],
+    ['Cost per screen', m.costPerScreen != null ? `$${m.costPerScreen.toFixed(2)}` : '–', `${esc(S.model)}, retries included`],
+  ].map(([l, v, s]) => `<div class="tile"><div class="lbl">${l}</div><div class="val">${v}</div><div class="sub">${s}</div></div>`).join('')
+  const groups = [['Built from the library', S.cases.filter(c => c.kind !== 'gap')], ['Needs something the library lacks', S.cases.filter(c => c.kind === 'gap')]]
+  $('#list').innerHTML = groups.filter(([, l]) => l.length).map(([g, l]) => `<div class="group">${g}</div>` + l.map(c => {
+    const o = outcome(c)
+    return `<button class="item" data-k="${esc(c.id)}" aria-current="${c === state.kase}"><div class="t">${esc(title(c))}</div><div class="m"><span class="dot ${o.cls}"></span>${o.text}</div></button>`
+  }).join('')).join('')
+  $('#list').querySelectorAll('.item').forEach(b => b.onclick = () => go(S.slug, b.dataset.k))
+  renderCase()
+  $('#footer').innerHTML = DATA.systems.map(x => `<span>${esc(x.name)} ${esc(x.version)}: eval of ${esc(x.evaluatedAt)}, ${esc(x.model)}</span>`).join('') + `<span>Built with dsgen ${esc(DATA.dsgenVersion)} on ${esc(DATA.generatedAt)}</span>`
+}
+
+function renderCase() {
+  const S = state.system, c = state.kase
+  if (!c) { $('#detail').innerHTML = ''; return }
+  const o = outcome(c)
+  const tabs = [['code', 'Code'], ['attempts', `Attempts (${c.attempts.length})`], ['gaps', `Gaps & notes${c.gaps.length ? ` (${c.gaps.length})` : ''}`], ['facts', 'Details']]
+  if (!tabs.some(t => t[0] === state.tab)) state.tab = 'code'
+  $('#detail').innerHTML = `
+    <div class="card ask">
+      <div class="label">Request</div>
+      <blockquote>${esc(c.prompt)}</blockquote>
+      <div class="badges"><span class="badge ${o.cls === 'retry' ? '' : o.cls}">${o.text}</span>${c.attempts.length > 1 ? `<span class="badge">first attempt: ${c.attempts[0].errors} error${c.attempts[0].errors === 1 ? '' : 's'}</span>` : ''}<span class="badge">${esc(c.lang.toUpperCase())}</span>${c.renders ? '<span class="badge ok">rendered</span>' : '<span class="badge bad">render failed</span>'}</div>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="title">Result</span><span class="spacer"></span>
+        <div class="seg" role="group" aria-label="Preview width"><button data-v="desktop" aria-pressed="${state.view === 'desktop'}">Desktop</button><button data-v="mobile" aria-pressed="${state.view === 'mobile'}">Mobile</button></div></div>
+      ${c.frame
+        ? `<div class="frame-wrap ${state.view}"><iframe title="${esc(title(c))}, rendered" sandbox="allow-scripts" src="${esc(c.frame)}" loading="lazy"></iframe></div>`
+        : `<div class="notbuilt">This screen could not be bundled for the gallery:\n${esc(c.buildErrors.join('\n'))}</div>`}
+    </div>
+    <div class="card">
+      <div class="card-head"><div class="seg" role="tablist">${tabs.map(([k, l]) => `<button role="tab" data-t="${k}" aria-pressed="${state.tab === k}">${l}</button>`).join('')}</div>
+        ${state.tab === 'code' ? '<button class="copy" id="copy">Copy code</button>' : ''}</div>
+      <div class="pane">${pane(c)}</div>
+    </div>`
+  $('#detail').querySelectorAll('[data-v]').forEach(b => b.onclick = () => { state.view = b.dataset.v; renderCase() })
+  $('#detail').querySelectorAll('[data-t]').forEach(b => b.onclick = () => { state.tab = b.dataset.t; renderCase() })
+  const copy = $('#copy')
+  if (copy) copy.onclick = async () => { try { await navigator.clipboard.writeText(c.code); copy.textContent = 'Copied' } catch { copy.textContent = 'Copy failed' } setTimeout(() => { copy.textContent = 'Copy code' }, 1400) }
+}
+
+// The same complaint at several places reads once, with a count and its lines.
+function groupIssues(issues) {
+  const groups = new Map()
+  for (const i of issues) {
+    const k = [i.severity, i.rule, i.message, i.hint].join('|')
+    if (!groups.has(k)) groups.set(k, { ...i, count: 0, lines: [] })
+    const g = groups.get(k); g.count++
+    if (i.line && !g.lines.includes(i.line)) g.lines.push(i.line)
+  }
+  return [...groups.values()]
+}
+
+function pane(c) {
+  if (state.tab === 'code') return c.code ? codeHtml(c.code) : '<div class="note">No code: the model reported the request as unsupported.</div>'
+  if (state.tab === 'attempts') return c.attempts.map(a => {
+    const errLines = new Set(a.issues.filter(i => i.severity === 'error' && i.line).map(i => i.line))
+    return `<div class="att ${a.ok ? 'ok' : 'bad'}">
+      <div class="h">Attempt ${a.attempt} <span class="sub">${a.ok ? 'passed the validator' : `${a.errors} error${a.errors === 1 ? '' : 's'}, sent back to the model`}${a.attempt === c.chosen ? ' · the result shown' : ''}</span></div>
+      ${groupIssues(a.issues).map(g => `<div class="issue ${esc(g.severity)}"><span class="rule">${esc(g.rule)}${g.count > 1 ? ` ×${g.count}` : ''}${g.lines.length ? ` · line${g.lines.length > 1 ? 's' : ''} ${g.lines.join(', ')}` : ''}</span><span>${esc(g.message)}</span>${g.hint ? `<span class="hint">${esc(g.hint)}</span>` : ''}</div>`).join('')}
+      ${c.attempts.length > 1 && a.code ? `<details><summary>Code from this attempt</summary>${codeHtml(a.code, errLines)}</details>` : ''}
+    </div>`
+  }).join('') + (c.attempts.length === 1 && c.attempts[0].ok ? '<div class="note ok">The first answer followed every rule, so no feedback was needed.</div>' : '')
+  if (state.tab === 'gaps') return (c.gaps.length ? c.gaps.map(g => `<div class="gapc"><span class="badge gap">${esc(g.kind)}</span><b>${esc(g.missing)}</b><p>Needed for: ${esc(g.neededFor)}</p><p>Instead: ${esc(g.instead)}</p></div>`).join('') : '<div class="note">No gaps: everything asked for exists in the library.</div>') + (c.notes ? `<div class="note"><b>Model's notes.</b> ${esc(c.notes)}</div>` : '')
+  return `<dl class="kv">
+    <dt>Status</dt><dd>${esc(c.status)}</dd>
+    <dt>Attempts</dt><dd>${c.attempts.length} (errors: ${c.attempts.map(a => a.errors).join(' → ')})</dd>
+    <dt>Render</dt><dd>${c.renders ? 'no errors' : esc(c.renderErrors.join('; ') || 'failed')}${c.renderWarnings.length ? ` · ${c.renderWarnings.length} console warning(s)` : ''}</dd>
+    <dt>Cost</dt><dd>${c.costUsd != null ? `$${c.costUsd.toFixed(3)}` : '–'}</dd>
+    <dt>Time</dt><dd>${c.seconds != null ? `${c.seconds}s` : '–'} of model and checks</dd>
+    <dt>Model</dt><dd>${esc(state.system.model)}</dd>
+  </dl>`
+}
+
+// Frames report their height so a screen shows whole; only our own frame's messages count.
+addEventListener('message', e => {
+  const f = document.querySelector('#detail iframe')
+  if (!f || e.source !== f.contentWindow || e.data?.type !== 'dsgen-frame') return
+  const h = Math.max(320, Math.min(2400, Number(e.data.height) || 0))
+  f.style.height = h + 'px'
+})
+route()
+</script>
+</body>
+</html>

@@ -20,7 +20,12 @@ export function buildRuntime(catalog, projectRoot = process.cwd()) {
   return byRoot.get(projectRoot)
 }
 
-async function build(runtime, projectRoot) {
+/** The same, minified and not cached: for files published with a static gallery. */
+export function buildRuntimeMinified(catalog, projectRoot = process.cwd()) {
+  return build(catalog.designSystem?.runtime || {}, projectRoot, { minify: true })
+}
+
+async function build(runtime, projectRoot, { minify = false } = {}) {
   const t0 = Date.now()
   const errors = []
   let js = ''
@@ -36,7 +41,7 @@ async function build(runtime, projectRoot) {
       const out = await esbuild.build({
         stdin: { contents: entry, resolveDir: path.dirname(script), sourcefile: 'dsgen-runtime.js', loader: 'js' },
         bundle: true, write: false, format: 'iife', platform: 'browser', target: 'es2022',
-        minify: false, legalComments: 'none', logLevel: 'silent', define: { 'process.env.NODE_ENV': '"production"' },
+        minify, legalComments: 'none', logLevel: 'silent', define: { 'process.env.NODE_ENV': '"production"' },
       })
       js = out.outputFiles[0].text
     } catch (e) {
@@ -47,7 +52,7 @@ async function build(runtime, projectRoot) {
     const file = path.resolve(projectRoot, rel)
     if (!fs.existsSync(file)) { errors.push({ kind: 'runtime', message: `A design system stylesheet is missing: ${rel}` }); continue }
     try {
-      const out = await esbuild.build({ entryPoints: [file], bundle: true, write: false, loader: ASSET_LOADERS, logLevel: 'silent', outdir: 'out' })
+      const out = await esbuild.build({ entryPoints: [file], bundle: true, write: false, loader: ASSET_LOADERS, logLevel: 'silent', outdir: 'out', minify })
       css += `/* ${rel} */\n${out.outputFiles.find(f => f.path.endsWith('.css'))?.text || ''}\n`
     } catch (e) {
       errors.push({ kind: 'runtime', message: `Bundling ${rel} failed: ${e.errors?.[0]?.text || e.message}` })

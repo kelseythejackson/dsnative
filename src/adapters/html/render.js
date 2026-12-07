@@ -1,7 +1,7 @@
 // HTML render check: the screen's markup with the library's stylesheets, then the library's
 // script, in headless Chromium. Uncaught errors (an element throwing while it renders) block;
 // console errors, and elements the script never defined, come back as warnings.
-import { buildRuntime } from './runtime.js'
+import { buildRuntime, buildRuntimeMinified } from './runtime.js'
 import { renderInBrowser } from '../../render/browser.js'
 
 // Runs after the library's script: which of the screen's custom elements are still undefined.
@@ -32,4 +32,19 @@ export async function renderHtmlScreen(code, { catalog, projectRoot = process.cw
 export async function previewHtmlScreen(code, { catalog, projectRoot = process.cwd() } = {}) {
   const runtime = await buildRuntime(catalog, projectRoot)
   return { body: code, js: runtime.js, css: PAGE_CSS + runtime.css, errors: runtime.errors }
+}
+
+/**
+ * Files for a static gallery: the library's script and stylesheets once, and each screen's
+ * fragment as its frame's body. HTML always "builds", so nothing is left out.
+ */
+export async function galleryHtmlScreens(screens, { catalog, projectRoot = process.cwd() } = {}) {
+  const runtime = await buildRuntimeMinified(catalog, projectRoot)
+  return {
+    assets: { 'screens.js': runtime.js, 'styles.css': PAGE_CSS + runtime.css },
+    errors: runtime.errors,
+    failed: {},
+    htmlAttributes: '',
+    body: s => s.code,
+  }
 }

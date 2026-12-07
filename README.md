@@ -142,6 +142,28 @@ backlog (date picker, toast, avatar, pagination, drawer).
 Results go to `.dsgen/screens/` (code + JSON). `dsgen eval` writes `report.md` and
 `results.json` under `.dsgen/eval/<time>/`.
 
+## Gallery
+
+```sh
+node bin/dsgen.js gallery .dsgen/eval/<time> ../other-workspace/.dsgen/eval/<time> --to=gallery
+```
+
+Turns eval runs into a static site: for each design system, its headline numbers, and for each
+case the request, the screen rendered live, the code, every attempt with the validator's
+messages, and the gaps the model reported. Each eval folder's catalog and project root are
+found from the folder, so runs from different workspaces (a React library and a web component
+library, say) go in one site. The design system is bundled once per system, as a classic
+script (one minified bundle with every screen for React; the library's runtime for web
+components), so 35 screens across Primer and Minnow come to about 2 MB. Screens run in frames
+with `sandbox="allow-scripts"` and a policy that blocks network calls and form posts. Publish
+the folder to any static host, or serve it locally (`npx serve gallery`); opened straight from
+the file system, the previews stay blank, since browsers keep sandboxed frames from loading
+local scripts.
+
+`sh scripts/publish-gallery.sh <eval-folder>...` builds it into a local `gh-pages` branch (through
+a worktree under `.dsgen/`, so your checkout is untouched) and commits it; push the branch and
+point GitHub Pages at it.
+
 ## Validation
 
 `dsgen validate <file...>` (or `createValidator` from `src/validate/index.js`) checks a

@@ -5,7 +5,7 @@ import { HTML_DEFAULTS, recognizesHtml, detectHtmlConfig } from './config.js'
 import { extractHtmlCatalog } from './catalog.js'
 import { createHtmlValidator } from './validate.js'
 import { buildSystemPrompt, buildUserPrompt, buildFeedbackPrompt } from './prompt.js'
-import { renderHtmlScreen, previewHtmlScreen } from './render.js'
+import { renderHtmlScreen, previewHtmlScreen, galleryHtmlScreens } from './render.js'
 
 export default {
   name: 'html',
@@ -22,6 +22,7 @@ export default {
   prompts: { buildSystemPrompt, buildUserPrompt, buildFeedbackPrompt },
   render: renderHtmlScreen,
   preview: previewHtmlScreen,
+  gallery: galleryHtmlScreens,
   /** Console errors while rendering: from the elements, not a framework. Not worth a retry. */
   renderWarning: { rule: 'browser-warning', label: 'The browser console reported while rendering', retry: false },
 }

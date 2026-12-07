@@ -8,6 +8,8 @@
 //                                    (--tsx, --name=x, --max-retries=3, --effort=medium,
 //                                     --model=id, --no-render, --json)
 //   dsgen eval <cases.json>          run an eval set (--only=id,id, --concurrency=3)
+//   dsgen gallery <eval-folder...>   a static site of eval results: rendered screens, code,
+//                                    attempts and gaps (--to=gallery)
 //   dsgen run <target> "<desc>"      one command: build/refresh the catalog, generate,
 //                                    validate, render, then open the result in the studio
 //                                    (--no-studio to only print, --no-open, --port=4400)
@@ -137,6 +139,16 @@ async function main() {
     console.log(`\n${JSON.stringify(summary, null, 2)}\nReport: ${path.relative(cwd, path.join(evalDir, 'report.md'))}`)
     return
   }
+  if (cmd === 'gallery') {
+    if (!positional.length) throw new Error('Usage: dsgen gallery <eval-folder...> [--to=gallery]')
+    const { buildGallery } = await import('../src/gallery/index.js')
+    const g = await buildGallery({ evalDirs: positional.map(p => path.resolve(cwd, p)), outDir: path.resolve(cwd, typeof flags.to === 'string' ? flags.to : 'gallery'), log: m => process.stdout.write(m) })
+    const rel = path.relative(cwd, g.outDir) || '.'
+    console.log(`\nGallery: ${path.join(rel, 'index.html')} (${g.systems.map(s => `${s.name}: ${s.cases} screens`).join(', ')})`)
+    console.log(`It is static: publish the folder to any static host, or serve it locally (npx serve ${rel}).`)
+    console.log('Opened straight from the file system, its previews stay blank: browsers keep sandboxed frames from loading local scripts.')
+    return
+  }
   if (cmd === 'run' || cmd === 'studio') {
     const target = positional[0]
     const description = cmd === 'run' ? positional.slice(1).join(' ').trim() : ''
@@ -172,7 +184,7 @@ async function main() {
     process.on('SIGINT', () => { studio.close(); process.exit(0) })
     return
   }
-  console.log('Usage: dsgen <init|ingest|validate|generate|eval|run|studio> [target|files|description] [--config=path] [--out=dir]')
+  console.log('Usage: dsgen <init|ingest|validate|generate|eval|gallery|run|studio> [target|files|description] [--config=path] [--out=dir]')
   process.exit(cmd ? 1 : 0)
 }
 
