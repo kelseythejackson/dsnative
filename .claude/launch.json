@@ -4,8 +4,28 @@
     {
       "name": "studio",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["bin/dsnative.js", "studio", "vendor/primer-react/packages/react", "--no-open", "--port=4400"],
+      "runtimeArgs": [
+        "bin/dsnative.js",
+        "studio",
+        "vendor/primer-react/packages/react",
+        "--no-open",
+        "--port=4400"
+      ],
       "port": 4400
+    },
+    {
+      "name": "gallery",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "4410",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        ".dsgen/gh-pages"
+      ],
+      "port": 4410
     }
   ]
 }
