@@ -372,7 +372,7 @@ function workHtml(r) {
         <div class="tabs" id="vp"><button data-w="100%" class="on">Full</button><button data-w="768px">Tablet</button><button data-w="390px">Mobile</button></div>
         ${r.preview ? `<a class="btn" href="/preview/${r.preview.hash}" target="_blank" rel="noopener">Open</a>` : ''}
       </div>
-      <div class="frame-wrap">${r.preview ? `<iframe id="frame" src="/preview/${r.preview.hash}" title="Rendered screen"></iframe>` : `<div class="empty">Nothing to render.</div>`}</div>
+      <div class="frame-wrap">${r.preview ? `<iframe id="frame" src="/preview/${r.preview.hash}" title="Rendered screen" sandbox="allow-scripts"></iframe>` : `<div class="empty">Nothing to render.</div>`}</div>
       <div id="runtime"></div>
     </div>
     <div class="card">
@@ -476,7 +476,8 @@ function showRuntime() {
   box.innerHTML = state.runtimeErrors.length ? `<div class="runtime">Runtime errors in the browser:\n${state.runtimeErrors.map(e => esc(e.message)).join('\n')}</div>` : ''
 }
 window.addEventListener('message', e => {
-  if (e.data?.type !== 'dsgen-preview') return
+  // Only the preview frame may report; the sandboxed frame's origin is the string "null".
+  if (e.source !== $('#frame')?.contentWindow || e.data?.type !== 'dsgen-preview') return
   state.runtimeErrors = e.data.errors || []
   showRuntime()
 })

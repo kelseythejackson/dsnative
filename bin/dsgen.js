@@ -107,7 +107,7 @@ async function main() {
         if (e.type === 'render') log(' rendering…')
       },
     })
-    pipeline.dispose()
+    await pipeline.dispose()
     const name = flags.name || slugify(description)
     const files = writeResult(r, { dir: path.join(outDir, 'screens'), name, lang, description })
     if (flags.json) { console.log(JSON.stringify({ ...r, files }, null, 2)); process.exit(r.ok ? 0 : 2) }
@@ -153,7 +153,7 @@ async function main() {
           if (e.type === 'validated') process.stderr.write(e.ok ? ' ok\n' : ` ${e.errors} errors\n`)
         },
       })
-      pipeline.dispose()
+      await pipeline.dispose()
       const files = writeResult(r, { dir: path.join(outDir, 'screens'), name: flags.name || `${slugify(description)}-${Date.now().toString(36)}`, lang, description })
       printResult(r, files)
       if (flags['no-studio']) process.exit(r.ok && (!r.render || r.render.ok) ? 0 : 2)

@@ -2,6 +2,21 @@
 // providers, mounted with react-dom. Used by the headless render check and the preview.
 import path from 'node:path'
 import * as esbuild from 'esbuild'
+import { buildIndex } from '../validate/rules.js'
+
+// What the screen module itself may import: the catalog's entry points, its companion packages
+// (icons) and React. Everything else, including relative and absolute paths, is refused here
+// as well as by the validator, so code that never passed validation (an edited screen sent to
+// the studio's re-check) still cannot pull files off disk into the bundle.
+const REACT_SPECIFIERS = ['react', 'react/jsx-runtime', 'react/jsx-dev-runtime']
+const allowedCache = new WeakMap()
+export function allowedImports(catalog) {
+  if (!allowedCache.has(catalog)) {
+    const index = buildIndex(catalog)
+    allowedCache.set(catalog, new Set([...REACT_SPECIFIERS, ...index.exportsByPath.keys(), ...index.companions.keys()]))
+  }
+  return allowedCache.get(catalog)
+}
 
 /**
  * Providers the app shell would supply. Taken from the catalog: stable provider components
@@ -49,10 +64,15 @@ window.__dsgen.mounted = true
  */
 export async function bundleScreen(code, { catalog, projectRoot = process.cwd(), lang = 'jsx', providers, cssMode = 'bundle', minify = false } = {}) {
   const provs = pickProviders(catalog, providers)
+  const allowed = allowedImports(catalog)
   const screenPlugin = {
     name: 'dsgen-screen',
     setup(build) {
       build.onResolve({ filter: /^dsgen:screen$/ }, () => ({ path: 'screen', namespace: 'dsgen' }))
+      build.onResolve({ filter: /.*/, namespace: 'dsgen' }, args => {
+        if (allowed.has(args.path)) return undefined // resolved normally from projectRoot
+        return { errors: [{ text: `Import '${args.path}' is outside the catalog and was not bundled.` }] }
+      })
       build.onLoad({ filter: /.*/, namespace: 'dsgen' }, () => ({ contents: code, loader: lang === 'tsx' ? 'tsx' : 'jsx', resolveDir: projectRoot }))
     },
   }

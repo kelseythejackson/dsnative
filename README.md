@@ -33,6 +33,7 @@ earlier screens and eval runs.
 
 ```sh
 npm install
+npx playwright-core install chromium-headless-shell   # once: the browser used for render checks
 npm run setup:primer      # clone Primer's source (for stories) at the installed version
 npm run ingest:primer     # writes .dsgen/catalog.json and .dsgen/catalog.html
 npm run verify:primer     # compare against Primer's own docs metadata
@@ -92,7 +93,8 @@ node bin/dsgen.js eval evals/primer.json                                     # 1
    replaces compliant code with worse code. If it still fails, the code is returned with its
    violations listed, never silently.
 4. The final code is bundled with esbuild, wrapped in the system's providers, and mounted in
-   jsdom; uncaught errors, React console errors and empty renders are reported.
+   headless Chromium; uncaught errors, React console errors, empty renders and renders that
+   don't finish within 10 seconds are reported.
 
 Results go to `.dsgen/screens/` (code + JSON). `dsgen eval` writes `report.md` and
 `results.json` under `.dsgen/eval/<time>/`.
@@ -133,6 +135,32 @@ them. Two things go unchecked in JSX: a value that depends on props or state, an
 inside data passed to a typed prop (for example a `field` in a data table's `columns`), where
 only TypeScript knows the allowed values and it widens right and wrong values alike. TSX output
 has neither gap.
+
+## Security model
+
+Generated code is untrusted: it comes from a model, and the studio lets you edit it. dsgen
+treats it that way.
+
+- **Rendering happens in a browser, not in Node.** Render checks mount the screen in headless
+  Chromium (via `playwright-core`), so screen code cannot reach the file system, environment
+  variables (your API key) or child processes. Every network request from the page is refused,
+  and a render that doesn't finish in time is stopped. Set `DSGEN_CHROMIUM_PATH` to use a
+  different Chromium or Chrome binary.
+- **Only catalog imports are bundled.** The bundler refuses any import the validator would
+  refuse (relative and absolute paths, Node built-ins, other packages), even for code that
+  failed validation.
+- **The studio only answers itself.** It listens on `127.0.0.1` and refuses requests whose
+  `Host` isn't the loopback address (stopping DNS rebinding), whose `Origin` is another site,
+  that a browser marks cross-site, or that POST anything but JSON. A website open in the same
+  browser therefore can't drive the studio.
+- **Previews are sandboxed.** The preview frame has `sandbox="allow-scripts"` (an opaque
+  origin) and a policy that blocks fetch, XHR and WebSockets, so a screen can't call the
+  studio's API.
+
+What leaves your machine: generation sends the catalog-based system prompt and your screen
+description to the Claude API with your own credentials. Validation and rendering make no
+network calls. The studio and the catalog report load their web fonts from Google Fonts in
+your browser; nothing else is sent anywhere.
 
 ## Policy defaults (`dsgen.config.json`)
 

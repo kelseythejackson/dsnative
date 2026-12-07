@@ -1,7 +1,7 @@
 // Eval runner: run every case through the full pipeline and grade it.
 //   first-attempt compliance: the first answer passed the validator
 //   compliance after retries:  the final answer passed the validator
-//   renders:                   the final code mounted in jsdom without errors
+//   renders:                   the final code mounted in headless Chromium without errors
 //   gap cases:                 the expected gap is named in `gaps`, and the code is compliant
 //                              (so the missing piece was not faked with HTML or invented parts)
 import fs from 'node:fs'
@@ -24,7 +24,7 @@ export async function runEval({ cases, catalog, projectRoot, outDir, policy, lan
   let next = 1
   const worker = async () => { while (next < cases.length) await runCase(next++) }
   await Promise.all(Array.from({ length: Math.max(0, Math.min(concurrency, cases.length - 1)) }, worker))
-  pipeline.dispose()
+  await pipeline.dispose()
   const summary = summarize(results, model)
   fs.writeFileSync(path.join(outDir, 'results.json'), JSON.stringify({ summary, results }, null, 2))
   fs.writeFileSync(path.join(outDir, 'report.md'), renderReport(summary, results))

@@ -11,6 +11,7 @@ import { startStudio } from '../src/studio/server.js'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const acme = path.join(root, 'test/fixtures/acme-ds')
 const legacy = path.join(root, 'test/fixtures/legacy-ds')
+const JSON_HEADERS = { 'content-type': 'application/json' }
 let tmp
 
 before(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dsgen-ws-')) })
@@ -65,7 +66,7 @@ test('studio API: info, generate over SSE, saved result, check, path guard', asy
     assert.equal(info.designSystem.name, ws.catalog.designSystem.name)
     assert.deepEqual(info.screens, [])
 
-    const resp = await fetch(studio.url + '/api/generate', { method: 'POST', body: JSON.stringify({ description: 'a save panel' }) })
+    const resp = await fetch(studio.url + '/api/generate', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ description: 'a save panel' }) })
     const text = await resp.text()
     assert.match(text, /event: progress/)
     const result = JSON.parse(/event: result\ndata: (.*)/.exec(text)[1])
@@ -78,13 +79,13 @@ test('studio API: info, generate over SSE, saved result, check, path guard', asy
     const saved = await (await fetch(studio.url + '/api/result?path=' + encodeURIComponent(again.screens[0].path))).json()
     assert.equal(saved.description, 'a save panel')
 
-    const bad = await (await fetch(studio.url + '/api/check', { method: 'POST', body: JSON.stringify({ code: code.replace('<Panel.Body>', '<div>').replace('</Panel.Body>', '</div>') }) })).json()
+    const bad = await (await fetch(studio.url + '/api/check', { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ code: code.replace('<Panel.Body>', '<div>').replace('</Panel.Body>', '</div>') }) })).json()
     assert.ok(bad.validation.violations.some(v => v.rule === 'raw-html'))
 
     assert.equal((await fetch(studio.url + '/api/result?path=' + encodeURIComponent('../package.json'))).status, 404)
-    assert.equal((await fetch(studio.url + '/api/generate', { method: 'POST', body: '{}' })).status, 400)
+    assert.equal((await fetch(studio.url + '/api/generate', { method: 'POST', headers: JSON_HEADERS, body: '{}' })).status, 400)
   } finally {
-    studio.close()
+    await studio.close()
     fs.rmSync(dir, { recursive: true, force: true })
   }
 })

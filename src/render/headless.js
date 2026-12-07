@@ -1,69 +1,112 @@
-// Headless render check: bundle the screen and mount it in jsdom. Reports build errors,
-// errors thrown while rendering or in effects, React's console errors (key warnings, invalid
-// props), and whether anything was rendered at all.
-import { JSDOM, VirtualConsole } from 'jsdom'
+// Headless render check: bundle the screen and mount it in headless Chromium. Reports build
+// errors, errors thrown while rendering or in effects, React's console errors (key warnings,
+// invalid props), and whether anything was rendered at all.
+//
+// The screen runs in a real browser page, not in Node: generated or edited code has no route to
+// the file system, the environment or child processes. Every network request from the page is
+// refused, and a render that does not finish in time (an endless loop) is cut off.
+import { chromium } from 'playwright-core'
 import { bundleScreen } from './bundle.js'
 
-// Browser APIs jsdom lacks that UI libraries commonly touch during mount.
-const STUBS = `
-window.matchMedia ||= q => ({ matches: false, media: q, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return false } })
-class __RO { observe() {} unobserve() {} disconnect() {} }
-window.ResizeObserver ||= __RO
-window.IntersectionObserver ||= class { constructor() {} observe() {} unobserve() {} disconnect() {} takeRecords() { return [] } }
-window.MutationObserver ||= class { observe() {} disconnect() {} takeRecords() { return [] } }
-Element.prototype.scrollIntoView ||= function () {}
-Element.prototype.scrollTo ||= function () {}
-window.scrollTo = () => {}
-window.CSS ||= {}
-window.CSS.supports ||= () => false
-window.CSS.escape ||= s => String(s)
-HTMLElement.prototype.showPopover ||= function () {}
-HTMLElement.prototype.hidePopover ||= function () {}
-HTMLElement.prototype.togglePopover ||= function () {}
-HTMLDialogElement && (HTMLDialogElement.prototype.showModal ||= function () { this.open = true })
-HTMLDialogElement && (HTMLDialogElement.prototype.close ||= function () { this.open = false })
-window.requestIdleCallback ||= cb => setTimeout(() => cb({ timeRemaining: () => 1, didTimeout: false }), 1)
-window.cancelIdleCallback ||= id => clearTimeout(id)
-`
+// Console errors that say nothing about the generated code.
+const IGNORED_CONSOLE = [/act\(\.\.\.\)/, /Failed to load resource/, /Download the React DevTools/]
 
-// React development warnings that say nothing about the generated code.
-const IGNORED_CONSOLE = [/act\(\.\.\.\)/, /Could not parse CSS stylesheet/, /Not implemented: /]
+const IDLE_CLOSE_MS = 60_000
+let browserPromise = null
+let idleTimer = null
+let active = 0
 
-export async function renderHeadless(code, { catalog, projectRoot = process.cwd(), lang = 'jsx', providers, waitMs = 400 } = {}) {
+async function getBrowser() {
+  clearTimeout(idleTimer)
+  if (!browserPromise) {
+    const executablePath = process.env.DSGEN_CHROMIUM_PATH || undefined
+    browserPromise = chromium.launch({ headless: true, executablePath }).catch(e => {
+      browserPromise = null
+      const hint = /Executable doesn't exist|browserType\.launch/.test(e.message)
+        ? 'Headless Chromium is not installed. Run: npx playwright-core install chromium-headless-shell (or set DSGEN_CHROMIUM_PATH).'
+        : e.message
+      throw new Error(hint)
+    })
+    browserPromise.then(b => b.on('disconnected', () => { browserPromise = null }), () => {})
+  }
+  return browserPromise
+}
+
+// The browser stays open between renders (launching takes about half a second) and closes
+// itself after a minute without work, so a long studio session does not hold it forever.
+function scheduleIdleClose() {
+  clearTimeout(idleTimer)
+  if (active > 0) return
+  idleTimer = setTimeout(() => { closeBrowser() }, IDLE_CLOSE_MS)
+  idleTimer.unref?.()
+}
+
+/** Close the shared browser. Safe to call when none is open. */
+export async function closeBrowser() {
+  clearTimeout(idleTimer)
+  const p = browserPromise
+  browserPromise = null
+  if (p) await p.then(b => b.close(), () => {}).catch(() => {})
+}
+
+const withTimeout = (promise, ms, label) => {
+  let timer
+  return Promise.race([
+    promise.finally(() => clearTimeout(timer)),
+    new Promise((_, reject) => { timer = setTimeout(() => reject(Object.assign(new Error(label), { timeout: true })), ms) }),
+  ])
+}
+
+export async function renderHeadless(code, { catalog, projectRoot = process.cwd(), lang = 'jsx', providers, waitMs = 400, timeoutMs = 10_000 } = {}) {
   const t0 = Date.now()
   const bundle = await bundleScreen(code, { catalog, projectRoot, lang, providers, cssMode: 'empty' })
   if (bundle.errors.length) return { ok: false, rendered: false, errors: bundle.errors, warnings: [], ms: Date.now() - t0 }
 
-  const consoleErrors = []
-  const vc = new VirtualConsole()
-  vc.on('error', (...args) => consoleErrors.push(args.map(a => (a && a.message) || String(a)).join(' ')))
-  vc.on('jsdomError', e => consoleErrors.push(`jsdom: ${e.message}`))
-  const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', {
-    runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: vc, url: 'http://localhost/',
-  })
-  const { window } = dom
+  active++
   const errors = []
-  window.addEventListener('error', ev => errors.push({ kind: 'uncaught', message: String(ev.error?.message || ev.message) }))
-  window.addEventListener('unhandledrejection', ev => errors.push({ kind: 'unhandled-rejection', message: String(ev.reason?.message || ev.reason) }))
+  const consoleErrors = []
+  let context
+  let timedOut = false
   try {
-    window.eval(STUBS)
-    window.eval(bundle.js)
+    const browser = await getBrowser()
+    context = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' })
+    await context.route('**/*', route => route.abort())
+    const page = await context.newPage()
+    page.on('console', msg => { if (msg.type() === 'error') consoleErrors.push(msg.text()) })
+    page.on('pageerror', e => errors.push({ kind: 'uncaught', message: String(e.message || e) }))
+
+    const measured = await withTimeout((async () => {
+      await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body><div id="root"></div></body></html>')
+      await page.addScriptTag({ content: bundle.js })
+      await page.waitForTimeout(waitMs)
+      return page.evaluate(() => {
+        const root = document.getElementById('root')
+        return {
+          reported: (window.__dsgen && window.__dsgen.errors) || [],
+          htmlLength: root ? root.innerHTML.length : 0,
+          text: (root ? root.textContent || '' : '').replace(/\s+/g, ' ').trim(),
+        }
+      })
+    })(), timeoutMs, `The screen did not finish rendering within ${timeoutMs / 1000}s (an endless loop or a blocking call?).`)
+
+    for (const e of measured.reported) errors.push({ kind: e.kind, message: e.message })
+    const warnings = consoleErrors
+      .filter(m => !IGNORED_CONSOLE.some(re => re.test(m)))
+      .map(m => ({ kind: 'console', message: m.length > 400 ? m.slice(0, 397) + '...' : m }))
+    const rendered = measured.htmlLength > 0
+    if (!rendered && !errors.length) errors.push({ kind: 'empty', message: 'The screen rendered nothing.' })
+    return { ok: errors.length === 0, rendered, errors: dedupe(errors), warnings: dedupe(warnings), textLength: measured.text.length, htmlLength: measured.htmlLength, ms: Date.now() - t0 }
   } catch (e) {
-    errors.push({ kind: 'script', message: e.message })
+    timedOut = !!e.timeout
+    errors.push({ kind: e.timeout ? 'timeout' : 'script', message: e.message })
+    return { ok: false, rendered: false, errors: dedupe(errors), warnings: [], ms: Date.now() - t0 }
+  } finally {
+    // A page stuck in a loop may not close cleanly; never let that hang the caller.
+    if (context) await withTimeout(context.close(), 3000, 'close').catch(() => {})
+    if (timedOut) await closeBrowser() // start the next render with a fresh browser
+    active--
+    scheduleIdleClose()
   }
-  await new Promise(r => setTimeout(r, waitMs))
-  const reported = window.__dsgen?.errors || []
-  for (const e of reported) errors.push(e)
-  const root = window.document.getElementById('root')
-  const html = root?.innerHTML || ''
-  const text = (root?.textContent || '').replace(/\s+/g, ' ').trim()
-  window.close()
-  const warnings = consoleErrors
-    .filter(m => !IGNORED_CONSOLE.some(re => re.test(m)))
-    .map(m => ({ kind: 'console', message: m.length > 400 ? m.slice(0, 397) + '...' : m }))
-  const rendered = html.length > 0
-  if (!rendered && !errors.length) errors.push({ kind: 'empty', message: 'The screen rendered nothing.' })
-  return { ok: errors.length === 0, rendered, errors: dedupe(errors), warnings: dedupe(warnings), textLength: text.length, htmlLength: html.length, ms: Date.now() - t0 }
 }
 
 function dedupe(list) {

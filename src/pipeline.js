@@ -5,7 +5,7 @@ import path from 'node:path'
 import { createValidator } from './validate/index.js'
 import { generateScreen, anthropicCaller } from './generate/index.js'
 import { buildSystemPrompt } from './generate/prompt.js'
-import { renderHeadless } from './render/headless.js'
+import { renderHeadless, closeBrowser } from './render/headless.js'
 
 export function loadCatalog(catalogPath) {
   if (!fs.existsSync(catalogPath)) throw new Error(`No catalog at ${catalogPath}. Run: dsgen ingest <package-or-path>`)
@@ -26,7 +26,8 @@ export function createPipeline({ catalog, projectRoot, policy, lang = 'jsx', mod
       if (render && gen.code.trim() && !gen.render) gen.render = await renderCheck(gen.code)
       return gen
     },
-    dispose() { validator.dispose() },
+    /** Frees the type checker and closes the headless browser. */
+    async dispose() { validator.dispose(); await closeBrowser() },
   }
 }
 
