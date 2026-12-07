@@ -39,7 +39,7 @@ export async function ensureWorkspace({ target, cwd = process.cwd(), outDir = pa
     for (const n of detected.notes) log(`  · ${n}`)
     const { baseDir, ...toWrite } = detected.raw
     // Keep policy edits from an existing config when only re-detecting the same target.
-    if (raw && raw.target === target) for (const k of Object.keys(raw)) if (!['stories', 'docs', 'tokens', 'companionPackages', 'typesFrom', 'target'].includes(k)) toWrite[k] = raw[k]
+    if (raw && raw.target === target) for (const k of Object.keys(raw)) if (!['framework', 'stories', 'docs', 'tokens', 'companionPackages', 'typesFrom', 'target'].includes(k)) toWrite[k] = raw[k]
     fs.writeFileSync(configPath, JSON.stringify(toWrite, null, 2) + '\n')
     log(`  · Wrote ${path.relative(cwd, configPath)}`)
     raw = toWrite

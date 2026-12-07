@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { createPipeline, slugify, writeResult } from '../pipeline.js'
 import { createValidator } from '../validate/index.js'
 import { renderHeadless, closeBrowser } from '../render/headless.js'
-import { bundleScreen } from '../render/bundle.js'
+import { adapterForCatalog } from '../adapters/index.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 
@@ -16,6 +16,9 @@ export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400,
   const screensDir = path.join(outDir, 'screens')
   const evalRoot = path.join(outDir, 'eval')
   const pipelines = {}
+  const adapter = adapterForCatalog(catalog)
+  // A language the framework doesn't write (say, tsx for an HTML design system) falls back to its default.
+  const langOf = lang => (adapter.langs.includes(lang) ? lang : adapter.defaultLang)
   const pipelineFor = lang => (pipelines[lang] ||= createPipeline({ catalog, projectRoot, policy, lang, model, effort, maxRetries, callModel }))
   const validator = createValidator({ catalog, projectRoot, policy })
   const bundles = new Map() // hash -> { js, css, errors }
@@ -23,7 +26,7 @@ export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400,
 
   async function previewFor(code, lang) {
     const hash = crypto.createHash('sha1').update(lang + '\0' + code).digest('hex').slice(0, 16)
-    if (!bundles.has(hash)) bundles.set(hash, await bundleScreen(code, { catalog, projectRoot, lang, providers: policy?.previewProviders }))
+    if (!bundles.has(hash)) bundles.set(hash, await adapter.preview(code, { catalog, projectRoot, lang, providers: policy?.previewProviders }))
     const b = bundles.get(hash)
     return { hash, buildErrors: b.errors }
   }
@@ -109,7 +112,7 @@ export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400,
         const ds = catalog.designSystem
         const allowed = Object.values(catalog.components).filter(c => c.allowed)
         return send(res, 200, {
-          designSystem: { name: ds.name, version: ds.version }, components: allowed.length,
+          designSystem: { name: ds.name, version: ds.version, framework: adapter.name }, langs: adapter.langs, defaultLang: adapter.defaultLang, components: allowed.length,
           tokens: catalog.tokens.length, model: model || 'claude-opus-5-5', maxRetries, busy,
           screens: listScreens(), evals: listEvals().map(e => ({ stamp: e.stamp, summary: e.summary })),
         })
@@ -118,7 +121,7 @@ export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400,
       if (req.method === 'GET' && url.pathname === '/api/result') {
         const r = readJsonInside(url.searchParams.get('path') || '')
         if (!r) return send(res, 404, { error: 'not found' })
-        const lang = (r.files?.code || r.codePath || '').endsWith('.tsx') ? 'tsx' : 'jsx'
+        const lang = langOf(r.lang || path.extname(r.files?.code || r.codePath || '').slice(1))
         const preview = r.code ? await previewFor(r.code, lang) : null
         return send(res, 200, { ...r, lang, preview })
       }
@@ -130,7 +133,9 @@ export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400,
       }
 
       if (req.method === 'POST' && url.pathname === '/api/generate') {
-        const { description, lang = 'jsx' } = await readBody(req)
+        const body = await readBody(req)
+        const description = body.description
+        const lang = langOf(body.lang)
         if (!description?.trim()) return send(res, 400, { error: 'Describe the screen first.' })
         if (busy) return send(res, 409, { error: 'A generation is already running.' })
         busy = true
@@ -154,7 +159,9 @@ export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400,
 
       // Re-check code edited in the UI: validator + headless render + fresh preview.
       if (req.method === 'POST' && url.pathname === '/api/check') {
-        const { code, lang = 'jsx' } = await readBody(req)
+        const body = await readBody(req)
+        const code = body.code
+        const lang = langOf(body.lang)
         const validation = validator.validate(code || '', { lang })
         const render = validation.violations.some(v => v.rule === 'syntax-error') ? null : await renderHeadless(code, { catalog, projectRoot, lang, providers: policy?.previewProviders })
         const preview = render ? await previewFor(code, lang) : null
@@ -195,7 +202,7 @@ function previewHtml(hash, b, studioOrigin) {
   return `<!doctype html>
 <html data-color-mode="light" data-light-theme="light"><head><meta charset="utf-8"><title>preview</title>
 <link rel="stylesheet" href="/preview/${hash}.css"></head>
-<body><div id="root"></div>
+<body>${b.body || '<div id="root"></div>'}
 <script>
 window.__dsgen = { errors: [] }
 addEventListener('error', e => window.__dsgen.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))

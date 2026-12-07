@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { detectConfig } from '../src/config.js'
 import { buildCatalog } from '../src/ingest/index.js'
-import { extractStories } from '../src/ingest/stories.js'
+import { extractStories } from '../src/adapters/react/ingest/stories.js'
 import { createValidator } from '../src/validate/index.js'
 import fg from 'fast-glob'
 

@@ -1,7 +1,7 @@
 // Build the system prompt from the catalog. Everything the model may use is listed here,
 // rendered compactly; the policy section is generated from the same policy the validator
 // enforces. The text is deterministic for a given catalog + policy so it caches.
-import { resolvePolicy } from '../validate/rules.js'
+import { resolvePolicy } from './validate/rules.js'
 
 const MAX_EXAMPLE_CHARS = 1400
 const INTERACTIVE = new Set(['a', 'button', 'input', 'select', 'textarea', 'summary', 'details', 'label', 'form', 'option', 'dialog', 'img'])
@@ -142,29 +142,4 @@ export function buildFeedbackPrompt(violations, formatted) {
   if (!errors && !violations.some(v => v.rule === 'react-warning')) return `The code is compliant, but it leaves out props that the design system's examples always pass:\n\n${formatted}\n\nReturn the full corrected JSON with those props added (keep everything else), still using only catalog components, props and values. If a prop truly does not apply here, keep it out and say why in "notes".`
   if (!errors) return `The code is compliant, but rendering it produced these warnings:\n\n${formatted}\n\nReturn the full corrected JSON, still using only catalog components, props and values. Check which HTML element each component renders (for example, a description component may render a <p> that cannot contain layout components).`
   return `The validator rejected that code with ${errors} error${errors === 1 ? '' : 's'}:\n\n${formatted}\n\nReturn the full corrected JSON. Fix every error using only catalog components, props and values. If a feature cannot be built within the catalog, remove it and report it in "gaps" rather than working around the rules.`
-}
-
-export const OUTPUT_SCHEMA = {
-  type: 'object',
-  properties: {
-    status: { type: 'string', enum: ['complete', 'partial', 'unsupported'] },
-    code: { type: 'string' },
-    gaps: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          missing: { type: 'string' },
-          kind: { type: 'string', enum: ['component', 'variant', 'prop', 'icon', 'token', 'pattern'] },
-          neededFor: { type: 'string' },
-          instead: { type: 'string' },
-        },
-        required: ['missing', 'kind', 'neededFor', 'instead'],
-        additionalProperties: false,
-      },
-    },
-    notes: { type: 'string' },
-  },
-  required: ['status', 'code', 'gaps', 'notes'],
-  additionalProperties: false,
 }

@@ -2,7 +2,7 @@
 // providers, mounted with react-dom. Used by the headless render check and the preview.
 import path from 'node:path'
 import * as esbuild from 'esbuild'
-import { buildIndex } from '../validate/rules.js'
+import { buildIndex } from './validate/rules.js'
 
 // What the screen module itself may import: the catalog's entry points, its companion packages
 // (icons) and React. Everything else, including relative and absolute paths, is refused here

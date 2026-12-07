@@ -64,6 +64,21 @@ node bin/dsgen.js ingest <package-name-or-path>
 Nothing is specific to one library. `test/fixtures/` holds two small design systems
 with different conventions, and the tests run against both of them and against Primer.
 
+## Architecture
+
+dsgen is one engine with a framework adapter per kind of design system. The adapter supplies
+what depends on the framework; the core is shared.
+
+| Shared core | Framework adapter (`src/adapters/<name>/`) |
+|---|---|
+| Catalog builder: usage statistics, composition rules, example selection, tokens, quality summary (`src/ingest/index.js`) | Config detection and policy defaults; extracting components, props and examples |
+| Generation loop, retries, cost (`src/generate/`) | Validator rules and type check |
+| Headless Chromium runner (`src/render/browser.js`) | Prompt text; bundling and mounting a screen; the studio preview |
+| Studio, eval, CLI | |
+
+Catalogs and configs record their `framework`. React is the only adapter today
+(`src/adapters/react/`); a catalog or config without the field is React.
+
 ## How extraction works
 
 | What | How |

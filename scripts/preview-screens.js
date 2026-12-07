@@ -3,7 +3,7 @@
 //   node scripts/preview-screens.js .dsgen/eval/<time>/screens/issue-list.jsx [...more]
 import fs from 'node:fs'
 import path from 'node:path'
-import { bundleScreen } from '../src/render/bundle.js'
+import { bundleScreen } from '../src/adapters/react/bundle.js'
 
 const root = process.cwd()
 const catalog = JSON.parse(fs.readFileSync(path.join(root, '.dsgen', 'catalog.json'), 'utf8'))

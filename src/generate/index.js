@@ -2,7 +2,8 @@
 // The validator decides compliance; the model never gets the last word. If the code still
 // has errors after the retry budget, the result says so and lists them.
 import Anthropic from '@anthropic-ai/sdk'
-import { buildSystemPrompt, buildUserPrompt, buildFeedbackPrompt, OUTPUT_SCHEMA } from './prompt.js'
+import { OUTPUT_SCHEMA } from './schema.js'
+import { adapterForCatalog } from '../adapters/index.js'
 import { formatViolations } from '../validate/index.js'
 
 const RETRY_WARNINGS = new Set(['react-warning', 'usually-set-prop'])
@@ -85,6 +86,8 @@ export async function generateScreen({
   renderCheck = null,
 }) {
   const t0 = Date.now()
+  // The framework's own wording for the system prompt, the request and the retry feedback.
+  const { buildSystemPrompt, buildUserPrompt, buildFeedbackPrompt } = adapterForCatalog(catalog).prompts
   system ||= buildSystemPrompt(catalog, { policy, lang })
   const messages = [{ role: 'user', content: [{ type: 'text', text: buildUserPrompt(description, { lang }) }] }]
   let usage = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
