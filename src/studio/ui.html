@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dsgen studio</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --line: #e3e6ea; --line-strong: #cfd4da;
+    --text: #1d232b; --muted: #5e6875; --faint: #8a939e;
+    --accent: #3b5bdb; --accent-soft: #edf1ff;
+    --ok: #1f7a46; --ok-soft: #e7f5ec; --bad: #b42318; --bad-soft: #fdecea; --warn: #9a6200; --warn-soft: #fff4dc; --info-soft: #eef2f6;
+    --code-bg: #14181d; --code-text: #d7dde4; --code-line: #6b7581;
+    --radius: 8px; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box }
+  html, body { height: 100% }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text); background: var(--bg); display: grid; grid-template-rows: auto 1fr; }
+  button { font: inherit; cursor: pointer }
+  header { display: flex; align-items: center; gap: 16px; padding: 10px 18px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .brand { font-weight: 700; letter-spacing: -.01em; font-size: 15px }
+  .brand span { color: var(--accent) }
+  .ds { color: var(--muted); font-size: 13px }
+  .ds b { color: var(--text); font-weight: 600 }
+  .spacer { flex: 1 }
+  .pill { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--info-soft); color: var(--muted) }
+
+  .app { display: grid; grid-template-columns: 270px 1fr; min-height: 0 }
+  aside { border-right: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0 }
+  .side-top { padding: 12px; display: grid; gap: 10px; border-bottom: 1px solid var(--line) }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 2px }
+  .seg button { border: 0; background: transparent; padding: 5px; border-radius: 5px; color: var(--muted) }
+  .seg button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); font-weight: 600 }
+  .btn { border: 1px solid var(--line-strong); background: var(--panel); border-radius: 7px; padding: 6px 12px; color: var(--text) }
+  .btn:hover { background: var(--bg) }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600 }
+  .btn.primary:hover { filter: brightness(1.06) }
+  .btn:disabled { opacity: .55; cursor: default }
+  .list { overflow: auto; padding: 6px; flex: 1 }
+  .item { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 8px 10px; border-radius: 7px; color: var(--text) }
+  .item:hover { background: var(--bg) }
+  .item.on { background: var(--accent-soft) }
+  .item .t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px }
+  .item .m { font-size: 12px; color: var(--faint); margin-top: 2px; display: flex; gap: 6px; align-items: center }
+  .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; background: var(--faint) }
+  .dot.ok { background: var(--ok) } .dot.bad { background: var(--bad) }
+  .empty { color: var(--faint); font-size: 13px; padding: 14px }
+
+  main { min-height: 0; overflow: auto; display: flex; flex-direction: column }
+  .prompt { padding: 14px 18px 0; display: grid; gap: 8px }
+  .prompt textarea { width: 100%; min-height: 64px; resize: vertical; font: inherit; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel) }
+  .prompt textarea:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent) }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap }
+  .lang { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 7px; overflow: hidden }
+  .lang button { border: 0; background: var(--panel); padding: 5px 10px; color: var(--muted) }
+  .lang button.on { background: var(--text); color: #fff }
+  .hint { color: var(--faint); font-size: 12px }
+
+  .progress { display: flex; gap: 8px; flex-wrap: wrap; font-size: 12px }
+  .step { padding: 3px 9px; border-radius: 999px; background: var(--info-soft); color: var(--muted) }
+  .step.ok { background: var(--ok-soft); color: var(--ok) } .step.bad { background: var(--bad-soft); color: var(--bad) }
+  .step.run::after { content: ''; display: inline-block; width: 8px; height: 8px; margin-left: 6px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -1px }
+  @keyframes spin { to { transform: rotate(360deg) } }
+
+  .verdict { margin: 12px 18px 0; padding: 10px 14px; border-radius: var(--radius); display: flex; gap: 14px; align-items: center; flex-wrap: wrap; border: 1px solid var(--line) ; background: var(--panel) }
+  .verdict .big { font-weight: 700 }
+  .verdict.ok .big { color: var(--ok) } .verdict.bad .big { color: var(--bad) }
+  .verdict .facts { color: var(--muted); font-size: 13px; display: flex; gap: 14px; flex-wrap: wrap }
+  .verdict .facts b { color: var(--text); font-weight: 600 }
+
+  .work { flex: 1; min-height: 520px; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; padding: 12px 18px 18px }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); display: flex; flex-direction: column; min-height: 0; overflow: hidden }
+  .card-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border-bottom: 1px solid var(--line); min-height: 40px }
+  .card-head .title { font-weight: 600; font-size: 13px }
+  .tabs { display: flex; gap: 2px }
+  .tabs button { border: 0; background: transparent; padding: 6px 10px; border-radius: 6px; color: var(--muted); font-size: 13px }
+  .tabs button.on { background: var(--bg); color: var(--text); font-weight: 600 }
+  .count { font-size: 11px; padding: 0 6px; border-radius: 999px; background: var(--info-soft); margin-left: 4px }
+  .count.bad { background: var(--bad-soft); color: var(--bad) } .count.warn { background: var(--warn-soft); color: var(--warn) }
+  .frame-wrap { flex: 1; background: repeating-conic-gradient(#f3f4f6 0 25%, #fafbfc 0 50%) 0 0 / 16px 16px; display: flex; justify-content: center; min-height: 0; overflow: auto }
+  iframe { border: 0; width: 100%; height: 100%; background: #fff; min-height: 480px }
+  .runtime { padding: 8px 12px; background: var(--bad-soft); color: var(--bad); font-size: 12px; border-top: 1px solid var(--line); font-family: var(--mono); white-space: pre-wrap }
+
+  .pane { flex: 1; overflow: auto; min-height: 0 }
+  pre.code { margin: 0; background: var(--code-bg); color: var(--code-text); font: 12.5px/1.6 var(--mono); padding: 10px 0; min-height: 100%; counter-reset: ln }
+  pre.code .ln { display: block; padding: 0 14px 0 54px; position: relative; white-space: pre-wrap; word-break: break-word }
+  pre.code .ln::before { counter-increment: ln; content: counter(ln); position: absolute; left: 0; width: 40px; text-align: right; color: var(--code-line) }
+  pre.code .ln.err { background: rgba(240, 82, 72, .16); box-shadow: inset 3px 0 #f05248 }
+  pre.code .ln.warn { background: rgba(240, 180, 40, .12); box-shadow: inset 3px 0 #e0a419 }
+  pre.code .ln.flash { animation: flash 1.2s ease-out }
+  @keyframes flash { from { background: rgba(120, 150, 255, .45) } }
+  .k { color: #c792ea } .s { color: #a5d6a7 } .c { color: #7f8b97; font-style: italic } .tg { color: #82aaff } .n { color: #f6b26b } .at { color: #ffcb6b }
+  textarea.editor { width: 100%; height: 100%; min-height: 480px; border: 0; resize: none; background: var(--code-bg); color: var(--code-text); font: 12.5px/1.6 var(--mono); padding: 10px 14px; outline: none; tab-size: 2 }
+
+  .issues { padding: 8px }
+  .issue { display: grid; grid-template-columns: 64px 1fr; gap: 8px; padding: 8px 10px; border-radius: 7px; border: 1px solid transparent; text-align: left; width: 100%; background: transparent; color: var(--text) }
+  .issue:hover { background: var(--bg); border-color: var(--line) }
+  .issue .where { font-family: var(--mono); font-size: 12px; color: var(--faint) }
+  .issue .rule { font-family: var(--mono); font-size: 11px; padding: 1px 6px; border-radius: 4px; margin-right: 6px }
+  .sev-error .rule { background: var(--bad-soft); color: var(--bad) } .sev-warning .rule { background: var(--warn-soft); color: var(--warn) } .sev-info .rule { background: var(--info-soft); color: var(--muted) }
+  .issue .hint { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px }
+  .gap { margin: 8px; padding: 10px 12px; border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: 7px }
+  .gap b { display: block } .gap .kind { font-size: 11px; color: var(--warn); text-transform: uppercase; letter-spacing: .04em }
+  .gap p { margin: 4px 0 0; color: var(--muted); font-size: 13px }
+  .ok-note { margin: 12px; padding: 12px; border-radius: 7px; background: var(--ok-soft); color: var(--ok); font-size: 13px }
+  .kv { display: grid; grid-template-columns: 150px 1fr; gap: 6px 12px; padding: 12px 14px; font-size: 13px }
+  .kv dt { color: var(--muted) } .kv dd { margin: 0 }
+  .att { margin: 8px; border: 1px solid var(--line); border-radius: 7px; padding: 8px 12px; font-size: 13px }
+  .att .h { display: flex; gap: 8px; align-items: center; font-weight: 600 }
+  .att ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted) }
+
+  .evalv { padding: 18px; display: grid; gap: 14px; align-content: start }
+  .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px }
+  .tile .lbl { color: var(--muted); font-size: 12.5px }
+  .tile .val { font-size: 26px; font-weight: 700; letter-spacing: -.02em; margin-top: 2px }
+  .tile .sub { color: var(--faint); font-size: 12px }
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; font-size: 13px }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line) }
+  th { color: var(--muted); font-weight: 600; background: #fafbfc; font-size: 12px }
+  tbody tr { cursor: pointer } tbody tr:hover { background: var(--bg) }
+  .y { color: var(--ok); font-weight: 600 } .no { color: var(--bad); font-weight: 600 } .na { color: var(--faint) }
+  .welcome { margin: 40px auto; max-width: 560px; text-align: center; color: var(--muted) }
+  .welcome h2 { color: var(--text); margin: 0 0 6px; font-size: 20px }
+  .examples { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 14px }
+  .chip { border: 1px solid var(--line-strong); background: var(--panel); border-radius: 999px; padding: 5px 12px; font-size: 13px; color: var(--text) }
+  .chip:hover { border-color: var(--accent); color: var(--accent) }
+  .toast { position: fixed; bottom: 16px; right: 16px; background: var(--text); color: #fff; padding: 8px 14px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none }
+  .toast.on { opacity: 1 }
+  @media (max-width: 1100px) { .work { grid-template-columns: 1fr } .tiles { grid-template-columns: repeat(2, 1fr) } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">ds<span>gen</span> studio</div>
+  <div class="ds" id="ds">Loading…</div>
+  <div class="spacer"></div>
+  <div class="pill" id="model"></div>
+</header>
+<div class="app">
+  <aside>
+    <div class="side-top">
+      <button class="btn primary" id="new">New screen</button>
+      <div class="seg"><button id="segScreens" class="on">Screens</button><button id="segEval">Eval runs</button></div>
+    </div>
+    <div class="list" id="list"></div>
+  </aside>
+  <main id="main"></main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s)
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const state = { info: null, side: 'screens', lang: 'jsx', current: null, tab: 'code', editing: false, running: false, steps: [], evalData: null, runtimeErrors: [], selectedPath: null }
+
+const EXAMPLES = [
+  'A sign-in form with username, password, remember me and a forgot password link',
+  'An issue list with filters, labels, avatars and pagination',
+  'Repository settings with a danger zone and a delete confirmation dialog',
+  'A booking form with a calendar date picker',
+]
+
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 1600) }
+
+async function loadInfo() {
+  state.info = await (await fetch('/api/info')).json()
+  const i = state.info
+  $('#ds').innerHTML = `<b>${esc(i.designSystem.name)}</b> ${esc(i.designSystem.version)} · ${i.components} components · ${i.tokens} tokens`
+  $('#model').textContent = `${i.model} · up to ${i.maxRetries} retries`
+  renderList()
+}
+
+function renderList() {
+  $('#segScreens').classList.toggle('on', state.side === 'screens')
+  $('#segEval').classList.toggle('on', state.side === 'eval')
+  const list = $('#list')
+  if (state.side === 'screens') {
+    const s = state.info?.screens || []
+    list.innerHTML = s.length ? s.map(x => `
+      <button class="item ${state.selectedPath === x.path ? 'on' : ''}" data-path="${esc(x.path)}">
+        <div class="t">${esc(x.description || x.name)}</div>
+        <div class="m"><span class="dot ${x.ok ? 'ok' : 'bad'}"></span>${x.ok ? 'valid' : 'not valid'}${x.gaps ? ` · ${x.gaps} gap${x.gaps > 1 ? 's' : ''}` : ''} · ${x.attempts} attempt${x.attempts === 1 ? '' : 's'}</div>
+      </button>`).join('') : '<div class="empty">No screens yet. Describe one to start.</div>'
+  } else {
+    const e = state.info?.evals || []
+    list.innerHTML = e.length ? e.map(x => `
+      <button class="item ${state.evalData?.stamp === x.stamp ? 'on' : ''}" data-stamp="${esc(x.stamp)}">
+        <div class="t">${esc(x.stamp.replace('T', ' ').replace(/-(\d\d)-(\d\d)$/, ':$1:$2'))}</div>
+        <div class="m">${x.summary.complianceAfterRetries.count}/${x.summary.cases} compliant · ${x.summary.renders.count}/${x.summary.renders.of} render · $${x.summary.costUsd}</div>
+      </button>`).join('') : '<div class="empty">No eval runs yet. Run: dsgen eval evals/&lt;file&gt;.json</div>'
+  }
+}
+
+$('#list').addEventListener('click', e => {
+  const b = e.target.closest('.item'); if (!b) return
+  if (b.dataset.path) openResult(b.dataset.path)
+  if (b.dataset.stamp) openEval(b.dataset.stamp)
+})
+$('#segScreens').onclick = () => { state.side = 'screens'; renderList() }
+$('#segEval').onclick = () => { state.side = 'eval'; renderList(); openEval() }
+$('#new').onclick = () => { state.current = null; state.selectedPath = null; state.steps = []; state.evalData = null; renderList(); renderMain() }
+
+async function openResult(p) {
+  state.selectedPath = p; state.evalData = null; state.steps = []; state.editing = false; state.runtimeErrors = []
+  renderList()
+  const r = await (await fetch('/api/result?path=' + encodeURIComponent(p))).json()
+  state.current = r; state.lang = r.lang || 'jsx'
+  state.tab = r.ok ? 'code' : 'issues'
+  renderMain()
+}
+
+async function openEval(stamp) {
+  state.current = null; state.selectedPath = null
+  state.evalData = await (await fetch('/api/eval' + (stamp ? '?stamp=' + encodeURIComponent(stamp) : ''))).json()
+  renderList(); renderMain()
+}
+
+// ---------- main area ----------
+function renderMain() {
+  const m = $('#main')
+  if (state.evalData && !state.current) { m.innerHTML = evalView(state.evalData); return }
+  const r = state.current
+  m.innerHTML = `
+    <div class="prompt">
+      <textarea id="desc" placeholder="Describe a screen, e.g. 'A team members page with roles and an invite field'">${esc(r?.description || '')}</textarea>
+      <div class="row">
+        <button class="btn primary" id="go" ${state.running ? 'disabled' : ''}>${r ? 'Generate again' : 'Generate'}</button>
+        <div class="lang"><button data-l="jsx" class="${state.lang === 'jsx' ? 'on' : ''}">JSX</button><button data-l="tsx" class="${state.lang === 'tsx' ? 'on' : ''}">TSX</button></div>
+        <span class="hint">⌘/Ctrl + Enter to generate</span>
+        <div class="progress" id="progress">${stepsHtml()}</div>
+      </div>
+    </div>
+    ${r ? verdictHtml(r) + workHtml(r) : welcomeHtml()}`
+  $('#go').onclick = generate
+  $('#desc').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) generate() })
+  m.querySelectorAll('.lang button').forEach(b => b.onclick = () => { state.lang = b.dataset.l; m.querySelectorAll('.lang button').forEach(x => x.classList.toggle('on', x === b)) })
+  m.querySelectorAll('.chip').forEach(c => c.onclick = () => { $('#desc').value = c.textContent; generate() })
+  if (r) bindWork(r)
+}
+
+function welcomeHtml() {
+  return `<div class="welcome"><h2>Describe a screen</h2>
+    The model builds it from ${esc(state.info?.designSystem.name || 'the design system')} only. Every answer is checked before you see it, and anything the system lacks is reported as a gap.
+    <div class="examples">${EXAMPLES.map(x => `<button class="chip">${esc(x)}</button>`).join('')}</div></div>`
+}
+
+function stepsHtml() {
+  return state.steps.map(s => `<span class="step ${s.cls}">${esc(s.text)}</span>`).join('')
+}
+
+function verdictHtml(r) {
+  const errs = r.violations.filter(v => v.severity === 'error').length
+  const warns = r.violations.filter(v => v.severity === 'warning').length
+  const render = r.render ? (r.render.ok ? 'renders' : 'render failed') : 'not rendered'
+  const big = r.error ? 'Generation failed' : r.ok ? 'Valid' : r.code ? `Not valid: ${errs} error${errs === 1 ? '' : 's'} left` : 'No code'
+  return `<div class="verdict ${r.ok ? 'ok' : 'bad'}">
+    <span class="big">${esc(big)}</span>
+    <span class="facts">
+      ${r.error ? `<span>${esc(r.error)}</span>` : ''}
+      ${r.edited ? '<span><b>edited by hand</b> · checked by the validator and a headless render; not saved</span>' : `<span>status <b>${esc(r.status || 'n/a')}</b></span>
+      <span><b>${r.attempts.length}</b> attempt${r.attempts.length === 1 ? '' : 's'}${r.firstAttemptOk ? ' (first passed)' : ''}</span>`}
+      <span>${esc(render)}</span>
+      ${r.gaps.length ? `<span><b>${r.gaps.length}</b> gap${r.gaps.length === 1 ? '' : 's'}</span>` : ''}
+      ${warns ? `<span>${warns} warning${warns === 1 ? '' : 's'}</span>` : ''}
+      ${r.costUsd != null && !r.edited ? `<span>$${r.costUsd.toFixed(3)} · ${(r.ms / 1000).toFixed(1)}s</span>` : ''}
+    </span></div>`
+}
+
+function workHtml(r) {
+  const errs = r.violations.filter(v => v.severity === 'error').length
+  const warns = r.violations.filter(v => v.severity === 'warning').length
+  const issues = r.violations.length
+  const tab = (id, label, badge) => `<button data-tab="${id}" class="${state.tab === id ? 'on' : ''}">${label}${badge || ''}</button>`
+  return `<div class="work">
+    <div class="card">
+      <div class="card-head"><span class="title">Preview</span><div class="spacer"></div>
+        <div class="tabs" id="vp"><button data-w="100%" class="on">Full</button><button data-w="768px">Tablet</button><button data-w="390px">Mobile</button></div>
+        ${r.preview ? `<a class="btn" href="/preview/${r.preview.hash}" target="_blank" rel="noopener">Open</a>` : ''}
+      </div>
+      <div class="frame-wrap">${r.preview ? `<iframe id="frame" src="/preview/${r.preview.hash}" title="Rendered screen"></iframe>` : `<div class="empty">Nothing to render.</div>`}</div>
+      <div id="runtime"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><div class="tabs" id="tabs">
+        ${tab('code', 'Code')}
+        ${tab('issues', 'Issues', issues ? `<span class="count ${errs ? 'bad' : warns ? 'warn' : ''}">${issues}</span>` : '')}
+        ${tab('gaps', 'Gaps', r.gaps.length ? `<span class="count warn">${r.gaps.length}</span>` : '')}
+        ${tab('attempts', 'Attempts', `<span class="count">${r.attempts.length}</span>`)}
+        ${tab('details', 'Details')}
+      </div><div class="spacer"></div>
+      ${state.tab === 'code' && r.code ? `${state.editing ? '<button class="btn primary" id="check">Validate &amp; render</button><button class="btn" id="cancelEdit">Cancel</button>' : '<button class="btn" id="edit">Edit</button>'}<button class="btn" id="copy">Copy</button>` : ''}
+      </div>
+      <div class="pane" id="pane">${paneHtml(r)}</div>
+    </div>
+  </div>`
+}
+
+function paneHtml(r) {
+  if (state.tab === 'code') {
+    if (!r.code) return '<div class="empty">The model returned no code (see Gaps).</div>'
+    if (state.editing) return `<textarea class="editor" id="editor" spellcheck="false">${esc(r.code)}</textarea>`
+    return codeHtml(r.code, r.violations)
+  }
+  if (state.tab === 'issues') {
+    if (!r.violations.length) return '<div class="ok-note">No violations. Every import, component, prop, value and placement matches the catalog, and the type check passed.</div>'
+    const order = { error: 0, warning: 1, info: 2 }
+    return `<div class="issues">${[...r.violations].sort((a, b) => order[a.severity] - order[b.severity] || (a.line ?? 0) - (b.line ?? 0)).map(v => `
+      <button class="issue sev-${v.severity}" data-line="${v.line ?? ''}">
+        <span class="where">${v.line != null ? `line ${v.line}` : '—'}</span>
+        <span><span class="rule">${esc(v.rule)}</span>${esc(v.message)}${v.hint ? `<span class="hint">${esc(v.hint)}</span>` : ''}</span>
+      </button>`).join('')}</div>`
+  }
+  if (state.tab === 'gaps') {
+    if (!r.gaps.length) return '<div class="ok-note">No gaps reported: the model says the whole request was built from the catalog.</div>'
+    return r.gaps.map(g => `<div class="gap"><span class="kind">${esc(g.kind)}</span><b>${esc(g.missing)}</b><p>Needed for: ${esc(g.neededFor)}</p><p>Instead: ${esc(g.instead)}</p></div>`).join('')
+  }
+  if (state.tab === 'attempts') {
+    return r.attempts.map(a => {
+      const rules = {}
+      for (const v of a.violations.filter(v => v.severity === 'error')) rules[v.rule] = (rules[v.rule] || 0) + 1
+      return `<div class="att"><div class="h"><span class="dot ${a.ok ? 'ok' : 'bad'}"></span>Attempt ${a.attempt}: ${a.ok ? 'passed' : `${a.errors} error${a.errors === 1 ? '' : 's'}`}${a.warnings ? `, ${a.warnings} warning${a.warnings === 1 ? '' : 's'}` : ''}${r.chosenAttempt === a.attempt ? ' · shown' : ''}</div>
+        ${Object.keys(rules).length ? `<ul>${Object.entries(rules).map(([k, n]) => `<li>${esc(k)} × ${n}</li>`).join('')}</ul>` : ''}
+        ${a.code && r.attempts.length > 1 ? `<details><summary class="hint" style="cursor:pointer;margin-top:6px">Code from this attempt</summary>${codeHtml(a.code, a.violations)}</details>` : ''}</div>`
+    }).join('') + (r.attempts.length > 1 ? '<div class="hint" style="padding:0 12px 12px">Each failed attempt\'s violations were sent back to the model with the allowed values.</div>' : '')
+  }
+  const u = r.usage || {}
+  const rd = r.render
+  return `<dl class="kv">
+    <dt>Model</dt><dd>${esc(r.model)}</dd>
+    <dt>Language</dt><dd>${esc(state.lang.toUpperCase())}</dd>
+    <dt>Tokens</dt><dd>${u.input_tokens ?? 0} in · ${u.cache_read_input_tokens ?? 0} cached · ${u.cache_creation_input_tokens ?? 0} cache write · ${u.output_tokens ?? 0} out</dd>
+    <dt>Cost</dt><dd>${r.costUsd != null ? '$' + r.costUsd.toFixed(4) : 'n/a'}</dd>
+    <dt>Time</dt><dd>${r.ms ? (r.ms / 1000).toFixed(1) + 's' : 'n/a'}</dd>
+    <dt>Headless render</dt><dd>${rd ? (rd.ok ? 'mounted without errors' : 'failed') + (rd.errors.length ? ': ' + esc(rd.errors.map(e => e.message).join('; ')) : '') + (rd.warnings.length ? ` · ${rd.warnings.length} React warning(s)` : '') : 'not run'}</dd>
+    <dt>Notes</dt><dd>${esc(r.notes || '—')}</dd>
+  </dl>`
+}
+
+// Small JSX/TS highlighter: comments, strings, tags, keywords, numbers.
+function highlight(line) {
+  const re = /(\/\/.*$|\/\*.*?\*\/)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`)|(<\/?[A-Za-z][\w.]*)|\b(import|from|export|default|function|return|const|let|var|if|else|true|false|null|undefined|new|type|interface|as)\b|(\b\d+(?:\.\d+)?\b)|(\b[a-zA-Z-]+(?==))/g
+  let out = '', last = 0, m
+  while ((m = re.exec(line))) {
+    out += esc(line.slice(last, m.index))
+    const cls = m[1] ? 'c' : m[2] ? 's' : m[3] ? 'tg' : m[4] ? 'k' : m[5] ? 'n' : 'at'
+    out += `<span class="${cls}">${esc(m[0])}</span>`
+    last = m.index + m[0].length
+  }
+  return out + esc(line.slice(last))
+}
+
+function codeHtml(code, violations) {
+  const bad = new Map()
+  for (const v of violations) if (v.line != null && v.severity !== 'info') bad.set(v.line, bad.get(v.line) === 'err' || v.severity === 'error' ? 'err' : 'warn')
+  return `<pre class="code">${code.split('\n').map((l, i) => `<span class="ln ${bad.get(i + 1) || ''}" id="L${i + 1}">${highlight(l) || ' '}</span>`).join('')}</pre>`
+}
+
+function bindWork(r) {
+  $('#tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; state.tab = b.dataset.tab; renderMain() }
+  $('#vp').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return
+    $('#vp').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b))
+    const f = $('#frame'); if (f) f.style.width = b.dataset.w
+  }
+  const copy = $('#copy'); if (copy) copy.onclick = async () => { await navigator.clipboard.writeText(r.code); toast('Code copied') }
+  const edit = $('#edit'); if (edit) edit.onclick = () => { state.editing = true; renderMain(); $('#editor').focus() }
+  const cancel = $('#cancelEdit'); if (cancel) cancel.onclick = () => { state.editing = false; renderMain() }
+  const check = $('#check'); if (check) check.onclick = recheck
+  $('#pane').addEventListener('click', e => {
+    const b = e.target.closest('.issue'); if (!b || !b.dataset.line) return
+    state.tab = 'code'; state.editing = false; renderMain()
+    const el = document.getElementById('L' + b.dataset.line)
+    if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash') }
+  })
+  showRuntime()
+}
+
+function showRuntime() {
+  const box = $('#runtime'); if (!box) return
+  box.innerHTML = state.runtimeErrors.length ? `<div class="runtime">Runtime errors in the browser:\n${state.runtimeErrors.map(e => esc(e.message)).join('\n')}</div>` : ''
+}
+window.addEventListener('message', e => {
+  if (e.data?.type !== 'dsgen-preview') return
+  state.runtimeErrors = e.data.errors || []
+  showRuntime()
+})
+
+async function recheck() {
+  const code = $('#editor').value
+  const btn = $('#check'); btn.disabled = true; btn.textContent = 'Checking…'
+  const res = await (await fetch('/api/check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, lang: state.lang }) })).json()
+  const v = res.validation
+  const extra = res.render ? [...res.render.errors.map(e => ({ rule: 'render-error', severity: 'error', message: e.message, line: null })), ...res.render.warnings.map(w => ({ rule: 'react-warning', severity: 'warning', message: w.message.replace(/%s/g, ''), line: null }))] : []
+  const violations = [...v.violations, ...extra]
+  state.current = { ...state.current, code, violations, ok: !violations.some(x => x.severity === 'error'), render: res.render, preview: res.preview || state.current.preview, edited: true }
+  state.editing = false; state.runtimeErrors = []
+  state.tab = state.current.ok ? 'code' : 'issues'
+  renderMain()
+  toast(state.current.ok ? 'Edited code is valid' : 'Edited code has violations')
+}
+
+async function generate() {
+  const description = $('#desc').value.trim()
+  if (!description || state.running) return
+  state.running = true; state.steps = []; state.runtimeErrors = []
+  const descKeep = description
+  state.current = null; state.evalData = null; state.selectedPath = null
+  renderMain(); $('#desc').value = descKeep; $('#go').disabled = true
+  const setSteps = () => { const p = $('#progress'); if (p) p.innerHTML = stepsHtml() }
+  try {
+    const resp = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ description, lang: state.lang }) })
+    if (!resp.ok) { const j = await resp.json(); throw new Error(j.error) }
+    const reader = resp.body.getReader(); const dec = new TextDecoder(); let buf = ''
+    for (;;) {
+      const { value, done } = await reader.read(); if (done) break
+      buf += dec.decode(value, { stream: true })
+      let i
+      while ((i = buf.indexOf('\n\n')) >= 0) {
+        const chunk = buf.slice(0, i); buf = buf.slice(i + 2)
+        const ev = /event: (\w+)/.exec(chunk)?.[1]; const data = JSON.parse(/data: (.*)/s.exec(chunk)?.[1] || 'null')
+        if (ev === 'progress') {
+          if (data.type === 'request') state.steps.push({ text: `Attempt ${data.attempt}: generating`, cls: 'run' })
+          if (data.type === 'render') { const s = state.steps.at(-1); if (s) s.text = `Attempt ${data.attempt}: rendering` }
+          if (data.type === 'validated') { const s = state.steps.at(-1); s.text = `Attempt ${data.attempt}: ${data.ok ? 'passed' : `${data.errors} error${data.errors === 1 ? '' : 's'}`}`; s.cls = data.ok ? 'ok' : 'bad' }
+          setSteps()
+        }
+        if (ev === 'result') { state.current = data; state.selectedPath = data.path; state.side = 'screens'; state.tab = data.ok ? 'code' : 'issues' }
+        if (ev === 'failure') throw new Error(data.error)
+      }
+    }
+  } catch (e) {
+    state.steps.push({ text: e.message, cls: 'bad' })
+  } finally {
+    state.running = false
+    await loadInfo()
+    renderMain()
+    if (!state.current) $('#desc').value = descKeep
+  }
+}
+
+function evalView(d) {
+  if (!d) return '<div class="welcome"><h2>No eval runs yet</h2>Run <code>dsgen eval evals/primer.json</code> to create one.</div>'
+  const s = d.summary
+  const tile = (lbl, val, sub) => `<div class="tile"><div class="lbl">${lbl}</div><div class="val">${val}</div><div class="sub">${sub}</div></div>`
+  const yn = b => b === null || b === undefined ? '<span class="na">–</span>' : b ? '<span class="y">yes</span>' : '<span class="no">no</span>'
+  return `<div class="evalv">
+    <div class="row"><h2 style="margin:0;font-size:18px">Eval run ${esc(d.stamp.replace('T', ' '))}</h2><span class="pill">${esc(s.model)}</span><span class="hint">${s.cases} cases · $${s.costUsd} · avg ${s.averageAttempts} attempts</span></div>
+    <div class="tiles">
+      ${tile('First-attempt compliance', s.firstAttemptCompliance.pct + '%', `${s.firstAttemptCompliance.count} of ${s.cases}`)}
+      ${tile('Compliance after retries', s.complianceAfterRetries.pct + '%', `${s.complianceAfterRetries.count} of ${s.cases}`)}
+      ${tile('Renders without errors', s.renders.pct + '%', `${s.renders.count} of ${s.renders.of} with code`)}
+      ${tile('Gaps reported correctly', `${s.gapCases.correct}/${s.gapCases.of}`, `${s.buildCasesWithGapsReported.length} buildable case(s) reported gaps`)}
+    </div>
+    <table><thead><tr><th>Case</th><th>Kind</th><th>1st attempt</th><th>Final</th><th>Attempts</th><th>Renders</th><th>Gap named</th><th>Cost</th></tr></thead><tbody>
+      ${d.results.map(r => `<tr data-path="${esc(r.path || '')}"><td><b>${esc(r.id)}</b><div class="hint">${esc(r.prompt.slice(0, 90))}${r.prompt.length > 90 ? '…' : ''}</div></td><td>${r.kind}</td><td>${yn(r.firstAttemptCompliant)}</td><td>${yn(r.finalCompliant)}</td><td>${r.attempts} <span class="hint">(${r.errorsPerAttempt.join('→')})</span></td><td>${yn(r.renders)}</td><td>${yn(r.gapReported)}</td><td>$${(r.costUsd || 0).toFixed(3)}</td></tr>`).join('')}
+    </tbody></table></div>`
+}
+$('#main').addEventListener('click', e => {
+  const tr = e.target.closest('tbody tr[data-path]')
+  if (tr && tr.dataset.path) { const back = state.evalData; openResult(tr.dataset.path).then(() => { state.evalData = back }) }
+})
+
+function openFromHash() {
+  const m = /screen=([^&]+)/.exec(location.hash)
+  if (!m) return false
+  history.replaceState(null, '', '/')
+  loadInfo().then(() => openResult(decodeURIComponent(m[1])))
+  return true
+}
+addEventListener('hashchange', openFromHash)
+loadInfo().then(() => { if (!openFromHash()) renderMain() })
+</script>
+</body>
+</html>

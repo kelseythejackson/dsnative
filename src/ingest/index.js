@@ -9,7 +9,7 @@ import { extractDocgenComponents } from './docgen.js'
 import { extractStories, extractDocs } from './stories.js'
 import { extractTokens } from './tokens.js'
 
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2
 const PROVIDER_NAME = /(Provider|^(Base|Global)Styles?|^GlobalStyle|^CssBaseline|^ThemeRoot)$/
 const SPACING_PROP = /^(gap|rowGap|columnGap|padding\w*|margin\w*|space|spacing|inset|gutter|p[xytblr]?|m[xytblr]?)$/
 const SIZE_PROP = /^(size|width|height|minWidth|maxWidth|minHeight|maxHeight)$/
@@ -129,7 +129,7 @@ export async function buildCatalog(config, { projectRoot = config.baseDir, log =
   }
 
   // 4. Usage statistics and composition rules from examples
-  const usage = new Map(components.map(c => [c.id, { stories: 0, cleanStories: 0, propValues: {}, parents: {}, children: {}, ancestorsOk: 0, occurrences: 0 }]))
+  const usage = new Map(components.map(c => [c.id, { stories: 0, cleanStories: 0, propValues: {}, propPresence: {}, parents: {}, children: {}, ancestorsOk: 0, occurrences: 0 }]))
   const unknownProps = new Map() // id -> Map(prop -> count)
   const valueMismatches = []
   const attrSetOf = c => (c.inheritedPropsSet ? new Set(attributeSets[c.inheritedPropsSet]) : new Set())
@@ -153,6 +153,7 @@ export async function buildCatalog(config, { projectRoot = config.baseDir, log =
         const inherited = attrSetOf(c)
         for (const pr of el.props) {
           if (pr.spread || !pr.name) continue
+          u.propPresence[pr.name] = (u.propPresence[pr.name] || 0) + 1
           if (!own.has(pr.name) && !inherited.has(pr.name) && !/^(data-|aria-)/.test(pr.name) && pr.name !== 'key' && pr.name !== 'ref') {
             if (!unknownProps.has(c.id)) unknownProps.set(c.id, new Map())
             const m = unknownProps.get(c.id); m.set(pr.name, (m.get(pr.name) || 0) + 1)
@@ -206,6 +207,7 @@ export async function buildCatalog(config, { projectRoot = config.baseDir, log =
       cleanStories: u.cleanStories,
       occurrences: u.occurrences,
       propValues: u.propValues,
+      propPresence: u.propPresence,
       parents: topN(u.parents, 8),
       children: topN(u.children, 12),
     }
@@ -217,6 +219,15 @@ export async function buildCatalog(config, { projectRoot = config.baseDir, log =
       else if (ctx >= 20 && u.ancestorsOk / ctx >= 0.95) c.rules = { requiresAncestor: c.parentId, evidence: 'stories-mostly', observed: ctx, insideParent: u.ancestorsOk, counterexamples: [...new Set(u.counterexamples)].slice(0, 3) }
       else c.rules = { requiresAncestor: null, evidence: 'stories', observed: ctx, insideParent: u.ancestorsOk, counterexamples: [...new Set(u.counterexamples)].slice(0, 3), note: `Used outside ${c.parentId} in ${ctx - u.ancestorsOk} of ${ctx} uses` }
     }
+    // Props the examples (nearly) always pass, though the types call them optional: often a
+    // component only works or lays out properly with them (a grid's column template, say).
+    const declared = new Map(c.props.map(p => [p.name, p]))
+    const usually = u.occurrences >= 3 ? Object.entries(u.propPresence).filter(([n, k]) => {
+      const def = declared.get(n)
+      // Enum and boolean values in examples are stylistic choices, not requirements.
+      return def && !def.required && !def.deprecated && !['enum', 'boolean'].includes(def.kind) && k / u.occurrences >= 0.8 && n !== 'children' && !/^(on[A-Z]|key$|ref$|id$|data-)/.test(n)
+    }).map(([n, k]) => ({ prop: n, uses: Math.min(k, u.occurrences), of: u.occurrences })) : []
+    if (usually.length) c.usuallySet = usually
     if (unknownProps.has(c.id)) c.propsSeenInStoriesButNotInTypes = Object.fromEntries(unknownProps.get(c.id))
   }
 

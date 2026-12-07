@@ -48,7 +48,7 @@ const rows = { clean: { n: 0, pass: 0, fails: {} }, dirty: { n: 0, flagged: 0, m
 const failures = []
 for (const s of stories) {
   if (s.kind === 'dev' || s.truncated) continue
-  const r = v.validate(toModule(s))
+  const r = v.validate(toModule(s), { lang: 'tsx' }) // stories are TypeScript
   // Undefined local data (args, helpers defined elsewhere in the story file) is expected here.
   const errs = r.violations.filter(x => x.severity === 'error' && !(x.rule === 'unknown-component' && /not imported from the catalog or defined/.test(x.message)))
     // Story fragments reference args and data defined elsewhere in their file.

@@ -126,18 +126,138 @@ function htmlHint(index, tag) {
 }
 
 /** Possible literal values of a prop expression; `null` when it cannot be known statically. */
-function valueCandidates(node) {
-  if (node && node.type === 'JSXExpressionContainer') return valueCandidates(node.expression)
-  if (node && node.type === 'ConditionalExpression') {
-    const a = valueCandidates(node.consequent), b = valueCandidates(node.alternate)
-    return a && b ? [...a, ...b] : null
-  }
-  if (node && node.type === 'LogicalExpression' && node.operator !== '&&') {
-    const a = valueCandidates(node.left), b = valueCandidates(node.right)
-    return a && b ? [...a, ...b] : null
+function valueCandidates(node, scope) {
+  const vals = resolveValues(node, scope, 0)
+  return vals && !vals.some(hasUnknown) ? vals : null
+}
+
+// Every value an expression can take when it only reads constants defined in this file:
+// literals, ternaries, a const (`const tone = 'danger'`), a lookup in a const object
+// (`STATUS[s]`, `STATUS[s].variant`), an element of a const array reached through a callback
+// (`rows.map(r => r.status)`), or a call to a local function whose every return is one of
+// these. null when any part depends on something else (props, state, input).
+const UNKNOWN = Symbol('unknown')
+const hasUnknown = v => v === UNKNOWN || (v && typeof v === 'object' && Object.values(v).some(hasUnknown))
+const ITERATORS = new Set(['map', 'forEach', 'filter', 'flatMap', 'find', 'findLast', 'some', 'every', 'sort', 'toSorted'])
+// Array methods whose result holds (some of) the same elements.
+const SUBSET = new Set(['filter', 'slice', 'toSorted', 'toReversed', 'sort', 'reverse', 'concat'])
+
+function resolveValues(node, scope, depth) {
+  if (!node || depth > 24) return node ? null : [true] // <X disabled />
+  switch (node.type) {
+    case 'JSXExpressionContainer': case 'TSAsExpression': case 'TSSatisfiesExpression': case 'TSNonNullExpression': case 'ParenthesizedExpression':
+      return resolveValues(node.expression, scope, depth)
+    case 'ConditionalExpression': {
+      const a = resolveValues(node.consequent, scope, depth + 1), b = resolveValues(node.alternate, scope, depth + 1)
+      return a && b ? [...a, ...b] : null
+    }
+    case 'LogicalExpression': {
+      if (node.operator === '&&') return null
+      const a = resolveValues(node.left, scope, depth + 1), b = resolveValues(node.right, scope, depth + 1)
+      return a && b ? [...a, ...b] : null
+    }
+    case 'ObjectExpression': case 'ArrayExpression': return [constValue(node)]
   }
   const lv = literalValue(node)
-  return lv.known ? [lv.value] : null
+  if (lv.known) return [lv.value]
+  if (node.type === 'Identifier' && node.name === 'undefined' && !scope?.getBinding('undefined')) return [undefined]
+  if (!scope) return null
+  if (node.type === 'Identifier') {
+    const binding = scope.getBinding(node.name)
+    if (!binding || !binding.constant) return null
+    const bp = binding.path
+    if (bp.isVariableDeclarator() && bp.node.id.type === 'Identifier' && bp.node.init) return resolveValues(bp.node.init, bp.scope, depth + 1)
+    if (binding.kind === 'param') return callbackElements(binding, node.name, depth)
+    return null
+  }
+  if (node.type === 'MemberExpression' || node.type === 'OptionalMemberExpression') {
+    const bases = resolveValues(node.object, scope, depth + 1)
+    if (!bases) return null
+    let keys = null
+    if (!node.computed && node.property.type === 'Identifier') keys = [node.property.name]
+    else if (node.computed) { const k = literalValue(node.property); if (k.known) keys = [String(k.value)] }
+    const out = []
+    for (const b of bases) {
+      if (!b || typeof b !== 'object' || b === UNKNOWN) return null
+      if (keys) { for (const k of keys) { if (!(k in b)) return null; out.push(b[k]) } } else out.push(...Object.values(b))
+    }
+    return out
+  }
+  if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && !node.callee.computed && SUBSET.has(node.callee.property.name)) {
+    const arrays = resolveValues(node.callee.object, scope, depth + 1)
+    if (!arrays || arrays.some(a => !Array.isArray(a))) return null
+    if (node.callee.property.name !== 'concat') return arrays
+    const more = node.arguments.map(a => resolveValues(a, scope, depth + 1))
+    if (more.some(m => !m || m.some(a => !Array.isArray(a)))) return null
+    return [[...arrays.flat(), ...more.flat().flat()]]
+  }
+  // useMemo(() => value, deps) is the value.
+  const calleeName = node.type === 'CallExpression' && (node.callee.type === 'Identifier' ? node.callee.name : node.callee.type === 'MemberExpression' && !node.callee.computed ? node.callee.property.name : null)
+  if (calleeName === 'useMemo') {
+    const fn = node.arguments[0]
+    return fn && fn.type === 'ArrowFunctionExpression' && fn.body.type !== 'BlockStatement' ? resolveValues(fn.body, scope, depth + 1) : null
+  }
+  if (node.type === 'CallExpression' && node.callee.type === 'Identifier') {
+    const binding = scope.getBinding(node.callee.name)
+    if (!binding || !binding.constant) return null
+    let fn = binding.path
+    if (fn.isVariableDeclarator()) fn = fn.get('init')
+    if (!fn.node || !(fn.isFunctionDeclaration() || fn.isArrowFunctionExpression() || fn.isFunctionExpression())) return null
+    if (fn.node.body.type !== 'BlockStatement') return resolveValues(fn.node.body, fn.get('body').scope, depth + 1)
+    const out = []
+    let failed = false
+    fn.get('body').traverse({
+      Function(p) { p.skip() },
+      ReturnStatement(p) {
+        if (failed) return
+        const v = p.node.argument ? resolveValues(p.node.argument, p.scope, depth + 1) : [undefined]
+        if (v) out.push(...v); else failed = true
+      },
+    })
+    return failed || !out.length ? null : out
+  }
+  return null
+}
+
+// A callback parameter of rows.map(r => ...) or rows.map(({ status }) => ...) over a const array.
+function callbackElements(binding, name, depth) {
+  const param = binding.path
+  const fn = param.parentPath
+  if (!fn || !(fn.isArrowFunctionExpression() || fn.isFunctionExpression()) || fn.node.params[0] !== param.node) return null
+  const call = fn.parentPath
+  if (!call?.isCallExpression() || call.node.arguments[0] !== fn.node) return null
+  const callee = call.node.callee
+  if (callee.type !== 'MemberExpression' || callee.computed || !ITERATORS.has(callee.property.name)) return null
+  const arrays = resolveValues(callee.object, call.scope, depth + 1)
+  if (!arrays || arrays.some(a => !Array.isArray(a))) return null
+  const elements = arrays.flat()
+  if (param.node.type === 'Identifier') return elements
+  if (param.node.type === 'ObjectPattern') {
+    const prop = param.node.properties.find(p => p.type === 'ObjectProperty' && p.value.type === 'Identifier' && p.value.name === name && !p.computed)
+    if (!prop) return null
+    const key = prop.key.type === 'Identifier' ? prop.key.name : prop.key.value
+    return elements.map(e => (e && typeof e === 'object' && key in e ? e[key] : UNKNOWN))
+  }
+  return null
+}
+
+// Like literalValue, but keeps the known parts of an object or array: { variant: 'open',
+// icon: GitPullRequestIcon } becomes { variant: 'open', icon: UNKNOWN }.
+function constValue(node) {
+  const lv = literalValue(node)
+  if (lv.known) return lv.value
+  if (node?.type === 'ObjectExpression') {
+    const value = {}
+    for (const p of node.properties) {
+      if (p.type !== 'ObjectProperty' || p.computed) return UNKNOWN
+      value[p.key.type === 'Identifier' ? p.key.name : String(p.key.value)] = constValue(p.value)
+    }
+    return value
+  }
+  if (node?.type === 'ArrayExpression') return node.elements.map(e => (!e || e.type === 'SpreadElement' ? UNKNOWN : constValue(e)))
+  if (node?.type === 'TSAsExpression' || node?.type === 'TSSatisfiesExpression') return constValue(node.expression)
+  if (node?.type === 'Identifier' && node.name === 'undefined') return undefined
+  return UNKNOWN
 }
 
 function hasChildren(el) {
@@ -180,7 +300,7 @@ export function resolvePolicy(catalog, override = {}) {
   return policy
 }
 
-function runStatic(code, index, { requireDefaultExport = true, policy: policyOverride } = {}, out) {
+function runStatic(code, index, { requireDefaultExport = true, policy: policyOverride, computedValueLines: lineSink } = {}, out) {
   const { catalog } = index
   const policy = resolvePolicy(catalog, policyOverride)
   const polyAllowed = new Set(policy.polymorphicAllowedValues || [])
@@ -208,6 +328,8 @@ function runStatic(code, index, { requireDefaultExport = true, policy: policyOve
   const imports = collectImports(ast)
   const reactBindings = new Set() // local names bound to the react module (default / namespace)
   const flaggedLocals = new Set() // import bindings already reported; don't repeat at each use
+  const computedValueLines = lineSink || [] // lines where a prop value is computed, for the type-check filter
+  const experimentalSeen = new Set() // say once per component that it is experimental
   for (const stmt of ast.program.body) {
     if (stmt.type !== 'ImportDeclaration') continue
     const src = stmt.source.value
@@ -425,7 +547,7 @@ function runStatic(code, index, { requireDefaultExport = true, policy: policyOve
 
       const comp = tag.comp
       if (!comp.allowed) { if (!flaggedLocals.has(base)) add({ rule: 'disallowed-component', message: disallowedReason(comp), component: comp.id }, opening) }
-      else if (comp.status === 'experimental') add({ rule: 'experimental-component', severity: 'info', message: `<${name}> is experimental.`, component: comp.id }, opening)
+      else if (comp.status === 'experimental' && !experimentalSeen.has(comp.id) && experimentalSeen.add(comp.id)) add({ rule: 'experimental-component', severity: 'info', message: `<${name}> is experimental.`, component: comp.id }, opening)
 
       const own = new Map(comp.props.map(p => [p.name, p]))
       const inheritedList = comp.inheritedPropsSet ? index.attributeSets[comp.inheritedPropsSet] || [] : []
@@ -449,7 +571,7 @@ function runStatic(code, index, { requireDefaultExport = true, policy: policyOve
         }
         const def = own.get(pname)
         if (poly.has(pname)) {
-          const cands = valueCandidates(attr.value)
+          const cands = valueCandidates(attr.value, path.scope)
           const closed = def && def.kind === 'enum'
           const fromStories = policy.allowStoryPolymorphicValues && !closed
             ? Object.keys(comp.usage?.propValues?.[pname] || {}).filter(x => /^[a-z][a-z0-9]*$/.test(x) && !INTERACTIVE_TAGS.has(x))
@@ -474,11 +596,17 @@ function runStatic(code, index, { requireDefaultExport = true, policy: policyOve
           continue
         }
         if (def.deprecated) add({ rule: 'deprecated-prop', severity: 'warning', message: `'${pname}' on <${name}> is deprecated${typeof def.deprecated === 'string' ? `: ${def.deprecated}` : '.'}`, component: comp.id, prop: pname }, attr)
-        checkValue(def, attr, name, comp, add)
+        if (attr.value?.type === 'JSXExpressionContainer' && !literalValue(attr.value).known) computedValueLines.push(attr.loc.start.line, opening.loc.start.line)
+        checkValue(def, attr, name, comp, add, path.scope)
       }
 
       // Required props
       if (!spread) {
+        for (const u of comp.usuallySet || []) {
+          if (given.has(u.prop) || escape.has(u.prop) || poly.has(u.prop)) continue
+          const def = comp.props.find(p => p.name === u.prop)
+          add({ rule: 'usually-set-prop', severity: u.uses === u.of ? 'warning' : 'info', message: `<${name}> is given '${u.prop}' in ${u.uses === u.of ? 'all' : u.uses + ' of'} ${u.of} examples; it may not lay out or work properly without it.`, hint: def?.type ? `Type: ${def.type}.${u.prop.startsWith('aria-') ? '' : ' Leave it out only on purpose.'}` : undefined, component: comp.id, prop: u.prop }, opening)
+        }
         for (const def of comp.props) {
           if (!def.required || given.has(def.name)) continue
           if (def.name === 'children' && hasChildren(path.node)) continue
@@ -541,8 +669,8 @@ function disallowedReason(comp) {
   return `<${comp.name}> (${comp.status}) is excluded by this project's policy.`
 }
 
-function checkValue(def, attr, name, comp, add) {
-  const cands = valueCandidates(attr.value)
+function checkValue(def, attr, name, comp, add, scope) {
+  const cands = valueCandidates(attr.value, scope)
   if (!cands) return // not statically known: left to the type check
   const bad = msg => add({ rule: 'invalid-prop-value', message: msg, component: comp.id, prop: def.name }, attr)
   // A literal spelled out in the declared type ('short' | 'long' | number) is always valid.

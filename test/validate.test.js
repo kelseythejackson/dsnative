@@ -93,7 +93,7 @@ export default () => <Action tone="danger">Go</Action>` },
   { name: 'invalid enum value in a ternary branch', errors: ['invalid-prop-value'], code: `
 import { Action } from '@acme/ds'
 export default ({ x }) => <Action emphasis={x ? 'high' : 'max'}>Go</Action>` },
-  { name: 'non-literal invalid value caught by the type check', errors: ['type-error'], code: `
+  { name: 'invalid value held in a const is resolved statically', errors: ['invalid-prop-value'], code: `
 import { Action } from '@acme/ds'
 const tone = 'danger' as const
 export default () => <Action tone={tone}>Go</Action>` },
@@ -400,7 +400,7 @@ export default () => <p><Text>hi</Text></p>` },
   { name: 'invented subcomponent', errors: ['unknown-component'], code: `
 import { PageLayout } from '@primer/react'
 export default () => <PageLayout><PageLayout.Body>x</PageLayout.Body></PageLayout>` },
-  { name: 'non-literal enum caught by the type check', errors: ['type-error'], code: `
+  { name: 'invalid enum held in a const is resolved statically', errors: ['invalid-prop-value'], code: `
 import { Label } from '@primer/react'
 const v = 'warning-ish' as const
 export default () => <Label variant={v}>x</Label>` },
@@ -428,3 +428,60 @@ export default function Page() {
 ]
 
 for (const c of PRIMER) test(`primer: ${c.name}`, { skip: !primerAvailable }, () => expectRules(v.primer, c))
+
+test('primer: props every example passes are warned about when left out; partial evidence is a note', { skip: !primerAvailable }, () => {
+  const r = expectRules(v.primer, { errors: [], warnings: ['usually-set-prop'], code: `
+import { Table } from '@primer/react/experimental'
+export default () => <Table.Container><Table aria-labelledby="t"><Table.Body><Table.Row><Table.Cell>a</Table.Cell></Table.Row></Table.Body></Table></Table.Container>` })
+  assert.match(r.violations.find(x => x.rule === 'usually-set-prop').message, /gridTemplateColumns/)
+  // Experimental components are noted once each, not at every element.
+  assert.equal(r.violations.filter(x => x.rule === 'experimental-component' && x.component === 'experimental/Table.Cell').length, 1)
+  const p = expectRules(v.primer, { errors: [], warnings: [], code: `
+import { PageHeader } from '@primer/react'
+export default () => <PageHeader><PageHeader.TitleArea><PageHeader.Title>Repos</PageHeader.Title></PageHeader.TitleArea></PageHeader>` })
+  assert.ok(p.violations.some(x => x.rule === 'usually-set-prop' && x.severity === 'info'))
+})
+
+test('primer: values from lookups, data arrays and helpers are checked statically, not by widened types', { skip: !primerAvailable }, () => {
+  const good = `
+import { Label, StateLabel, Stack } from '@primer/react'
+import { GitPullRequestIcon } from '@primer/octicons-react'
+const ROLE = { Owner: 'done', Admin: 'accent', Member: 'secondary' }
+const STATE = { open: { status: 'pullOpened', icon: GitPullRequestIcon } }
+const people = [{ name: 'a', role: 'Owner' }, { name: 'b', role: 'Member' }]
+const rows = [{ id: 1, tone: 'success' }, { id: 2, tone: 'danger' }]
+function toneFor(n) { if (n > 2) return 'attention'; return n ? 'success' : 'danger' }
+export default function S({ state = 'open' }) {
+  return (
+    <Stack>
+      {people.map(p => <Label key={p.name} variant={ROLE[p.role]}>{p.name}</Label>)}
+      {rows.map(({ id, tone }) => <Label key={id} variant={tone}>{id}</Label>)}
+      <Label variant={toneFor(3)}>x</Label>
+      <StateLabel status={STATE[state].status}>Open</StateLabel>
+    </Stack>
+  )
+}`
+  const r = expectRules(v.primer, { errors: [], code: good })
+  assert.ok(!r.violations.some(x => x.rule === 'type-error'), 'widened string types are not errors in JSX')
+  expectRules(v.primer, { errors: ['invalid-prop-value'], code: good.replace("Admin: 'accent'", "Admin: 'purple'") })
+  expectRules(v.primer, { errors: ['invalid-prop-value'], code: good.replace("tone: 'danger'", "tone: 'red'") })
+  expectRules(v.primer, { errors: ['invalid-prop-value'], code: good.replace("return 'attention'", "return 'loud'") })
+  // In TSX the widened type is a real compile error, so the type check keeps it.
+  const t = v.primer.validate(good.replace('function S({ state = \'open\' })', 'function S({ state = \'open\' }: { state?: \'open\' })'), { lang: 'tsx' })
+  assert.ok(t.violations.some(x => x.rule === 'type-error'))
+})
+
+test('primer: deep data chains resolve; a self-calling helper does not hang', { skip: !primerAvailable }, () => {
+  const code = `
+import { useMemo, useState } from 'react'
+import { IssueLabel } from '@primer/react/experimental'
+const ISSUES = [{ id: 1, state: 'open', labels: [{ name: 'bug', variant: 'plaid' }, { name: 'x', variant: undefined }] }]
+function loop(n) { return loop(n) }
+export default function S() {
+  const [q] = useState('')
+  const searched = useMemo(() => ISSUES.filter(i => i.state.includes(q)), [q])
+  const visible = searched.filter(i => i.state === 'open').slice(0, 10)
+  return visible.map(issue => issue.labels.map(l => <IssueLabel key={l.name} variant={l.variant}>{l.name}</IssueLabel>)).concat(<IssueLabel key="z" variant={loop(1)}>z</IssueLabel>)
+}`
+  expectRules(v.primer, { errors: ['invalid-prop-value'], code })
+})

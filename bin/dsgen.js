@@ -7,6 +7,12 @@
 //   dsgen generate "<description>"   generate, validate and render-check a screen
 //                                    (--tsx, --name=x, --max-retries=3, --effort=medium,
 //                                     --model=id, --no-render, --json)
+//   dsgen eval <cases.json>          run an eval set (--only=id,id, --concurrency=3)
+//   dsgen run <target> "<desc>"      one command: build/refresh the catalog, generate,
+//                                    validate, render, then open the result in the studio
+//                                    (--no-studio to only print, --no-open, --port=4400)
+//   dsgen studio [<target>]          local web UI: generate, preview, code, issues, gaps, evals
+//                                    (--port=4400, --no-open)
 import fs from 'node:fs'
 import path from 'node:path'
 import { detectConfig, loadConfig } from '../src/config.js'
@@ -14,6 +20,7 @@ import { buildCatalog, writeCatalog } from '../src/ingest/index.js'
 import { writeCatalogReport } from '../src/report/catalog-report.js'
 import { createValidator, formatViolations } from '../src/validate/index.js'
 import { createPipeline, loadCatalog, slugify, writeResult } from '../src/pipeline.js'
+import { ensureWorkspace } from '../src/workspace.js'
 
 const args = process.argv.slice(2)
 const cmd = args[0]
@@ -69,7 +76,7 @@ async function main() {
     const validator = createValidator({ catalog, projectRoot, typecheck: !flags['no-types'], policy })
     const results = []
     for (const file of positional) {
-      const r = validator.validate(fs.readFileSync(path.resolve(cwd, file), 'utf8'))
+      const r = validator.validate(fs.readFileSync(path.resolve(cwd, file), 'utf8'), { lang: /\.tsx?$/.test(file) ? 'tsx' : 'jsx' })
       results.push({ file, ...r })
       if (!flags.json) {
         console.log(`${r.ok ? 'PASS' : 'FAIL'} ${file}  (${r.errors} errors, ${r.warnings} warnings, ${r.ms} ms)`)
@@ -128,7 +135,43 @@ async function main() {
     console.log(`\n${JSON.stringify(summary, null, 2)}\nReport: ${path.relative(cwd, path.join(evalDir, 'report.md'))}`)
     return
   }
-  console.log('Usage: dsgen <init|ingest|validate|generate> [target|files|description] [--config=path] [--out=dir]')
+  if (cmd === 'run' || cmd === 'studio') {
+    const target = positional[0]
+    const description = cmd === 'run' ? positional.slice(1).join(' ').trim() : ''
+    if (cmd === 'run' && !description) throw new Error('Usage: dsgen run <package-or-path> "<screen description>" [--tsx]')
+    const ws = await ensureWorkspace({ target, cwd, outDir, configPath, force: !!flags.force, log: m => console.error(m) })
+    console.error(`${ws.catalog.designSystem.name} ${ws.catalog.designSystem.version}: ${ws.catalog.quality.allowedComponents} components${ws.rebuilt ? ' (catalog rebuilt)' : ''}`)
+    const opts = { model: flags.model, effort: flags.effort || 'medium', maxRetries: flags['max-retries'] != null ? Number(flags['max-retries']) : 3 }
+    let screenPath = null
+    if (cmd === 'run') {
+      const lang = flags.tsx ? 'tsx' : 'jsx'
+      const pipeline = createPipeline({ catalog: ws.catalog, projectRoot: ws.projectRoot, policy: ws.policy, lang, render: true, ...opts })
+      const r = await pipeline.run(description, {
+        onEvent: e => {
+          if (e.type === 'request') process.stderr.write(`  · attempt ${e.attempt}: generating…`)
+          if (e.type === 'render') process.stderr.write(' rendering…')
+          if (e.type === 'validated') process.stderr.write(e.ok ? ' ok\n' : ` ${e.errors} errors\n`)
+        },
+      })
+      pipeline.dispose()
+      const files = writeResult(r, { dir: path.join(outDir, 'screens'), name: flags.name || `${slugify(description)}-${Date.now().toString(36)}`, lang, description })
+      printResult(r, files)
+      if (flags['no-studio']) process.exit(r.ok && (!r.render || r.render.ok) ? 0 : 2)
+      screenPath = path.relative(outDir, files.jsonPath)
+    }
+    const { startStudio } = await import('../src/studio/server.js')
+    const studio = await startStudio({ catalog: ws.catalog, projectRoot: ws.projectRoot, outDir, policy: ws.policy, port: Number(flags.port || 4400), ...opts, log: m => console.error(`  · ${m}`) })
+    const url = studio.url + (screenPath ? `/#screen=${encodeURIComponent(screenPath)}` : '')
+    console.error(`\nStudio: ${url}  (Ctrl+C to stop)`)
+    if (!flags['no-open']) {
+      const { spawn } = await import('node:child_process')
+      const opener = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'explorer' : 'xdg-open'
+      spawn(opener, [url], { stdio: 'ignore', detached: true }).on('error', () => {}).unref()
+    }
+    process.on('SIGINT', () => { studio.close(); process.exit(0) })
+    return
+  }
+  console.log('Usage: dsgen <init|ingest|validate|generate|eval|run|studio> [target|files|description] [--config=path] [--out=dir]')
   process.exit(cmd ? 1 : 0)
 }
 

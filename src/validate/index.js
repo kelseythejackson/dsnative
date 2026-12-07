@@ -11,7 +11,7 @@ export { buildIndex, checkStatic, resolvePolicy, POLICY_DEFAULTS }
  * validate returns { ok, errors, warnings, infos, violations }.
  * ok means no errors; warnings and infos never block.
  */
-export function createValidator({ catalog, projectRoot = process.cwd(), typecheck = true, requireDefaultExport = true, policy } = {}) {
+export function createValidator({ catalog, projectRoot = process.cwd(), typecheck = true, requireDefaultExport = true, policy, lang: defaultLang = 'jsx' } = {}) {
   const index = buildIndex(catalog)
   const effective = resolvePolicy(catalog, policy)
   const overridden = Object.values(effective.propOverrides || {}).flat()
@@ -19,9 +19,10 @@ export function createValidator({ catalog, projectRoot = process.cwd(), typechec
   return {
     index,
     policy: effective,
-    validate(code) {
+    validate(code, { lang = defaultLang } = {}) {
       const t0 = Date.now()
-      const stat = checkStatic(code, index, { requireDefaultExport, policy })
+      const computedValueLines = []
+      const stat = checkStatic(code, index, { requireDefaultExport, policy, computedValueLines })
       let types = []
       if (typecheck && !stat.some(v => v.rule === 'syntax-error')) {
         checker ||= createTypeChecker({ projectRoot, moduleMap: typesModuleMap(catalog, projectRoot) })
@@ -32,6 +33,14 @@ export function createValidator({ catalog, projectRoot = process.cwd(), typechec
         types = types.filter(t => !covered.has(t.line))
         // Props the project explicitly allows are allowed in the type check too.
         if (overridden.length) types = types.filter(t => !overridden.some(p => t.message.includes(`'${p}'`)))
+        // In JSX output, TypeScript widens values held in objects and arrays to plain string, so
+        // `const ROLE = { Owner: 'done' }; <Label variant={ROLE[r]}>` fails to type-check though it
+        // is valid JSX. Those values are resolved and checked by the static rules instead. In TSX
+        // the same error is real (the project's own compiler would reject it), so it stays.
+        if (lang === 'jsx') {
+          const computed = new Set(computedValueLines)
+          types = types.filter(t => !isWidenedLiteral(t.message, computed.has(t.line)))
+        }
       }
       const violations = [...stat, ...types].sort((a, b) => (a.line ?? 0) - (b.line ?? 0) || (a.column ?? 0) - (b.column ?? 0))
       const errors = violations.filter(v => v.severity === 'error')
@@ -46,6 +55,16 @@ export function createValidator({ catalog, projectRoot = process.cwd(), typechec
     },
     dispose() { checker?.dispose() },
   }
+}
+
+// "Type 'string' is not assignable to type '"a" | "b"'" (or to a named alias, when a computed
+// prop value sits on that line): a literal widened by inference, not a wrong value.
+function isWidenedLiteral(message, computedOnLine) {
+  const all = [...message.matchAll(/Type '(string|number)' is not assignable to type '([^']+)'/g)]
+  if (!all.length) return false
+  const target = all.at(-1)[2].trim()
+  if (/^("[^"]*"|-?\d+(\.\d+)?)(\s*\|\s*("[^"]*"|-?\d+(\.\d+)?))*$/.test(target)) return true
+  return computedOnLine && /^[A-Z]\w*$/.test(target) && !/^(React|JSX|HTML|SVG)/.test(target) && !/Element|Node|Component|Props$/.test(target)
 }
 
 /** Plain-text list of violations, for a terminal or for feeding back to the model. */

@@ -12,7 +12,8 @@
     "setup:primer": "sh scripts/fetch-primer.sh",
     "ingest:primer": "node bin/dsgen.js ingest vendor/primer-react/packages/react",
     "verify:primer": "node scripts/compare-primer-oracle.js",
-    "verify:stories": "node scripts/validate-stories.js vendor/primer-react/packages/react --types"
+    "verify:stories": "node scripts/validate-stories.js vendor/primer-react/packages/react --types",
+    "start": "node bin/dsgen.js studio vendor/primer-react/packages/react"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

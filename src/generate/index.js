@@ -5,6 +5,8 @@ import Anthropic from '@anthropic-ai/sdk'
 import { buildSystemPrompt, buildUserPrompt, buildFeedbackPrompt, OUTPUT_SCHEMA } from './prompt.js'
 import { formatViolations } from '../validate/index.js'
 
+const RETRY_WARNINGS = new Set(['react-warning', 'usually-set-prop'])
+
 export const DEFAULT_MODEL = 'claude-opus-5-5'
 
 // USD per million tokens. Unknown models report token counts without a cost.
@@ -123,18 +125,19 @@ export async function generateScreen({
         result = { ...result, ok: errors === 0, errors, warnings: violations.filter(v => v.severity === 'warning').length, violations }
       }
     }
-    attempts.push({ attempt, ok: result.ok, errors: result.errors, warnings: result.warnings, violations: result.violations, status: out.status, gaps: out.gaps.length, ms: Date.now() - ta })
+    attempts.push({ attempt, code: out.code, ok: result.ok, errors: result.errors, warnings: result.warnings, violations: result.violations, status: out.status, gaps: out.gaps.length, ms: Date.now() - ta })
     const candidate = { ...out, validation: result, render, attempt }
     // Keep the best answer so far: compliant beats non-compliant, then fewer warnings. A retry
     // for React warnings must never replace compliant code with something worse.
     if (!last || score(candidate) >= score(last)) last = candidate
     onEvent({ type: 'validated', attempt, ok: result.ok, errors: result.errors })
-    const reactWarnings = result.violations.some(v => v.rule === 'react-warning')
+    // Warnings worth another attempt: React's own, and props the examples always set.
+    const reactWarnings = result.violations.some(v => v.severity === 'warning' && RETRY_WARNINGS.has(v.rule))
     if ((result.ok && !reactWarnings) || attempt > maxRetries) break
 
     // Feed the violations back. Keep the whole assistant turn (thinking included).
     messages.push({ role: 'assistant', content: message.content })
-    const formatted = formatViolations(result.violations.filter(v => v.severity !== 'info' && (v.severity === 'error' || v.rule === 'react-warning' || !result.ok)))
+    const formatted = formatViolations(result.violations.filter(v => v.severity !== 'info' && (v.severity === 'error' || RETRY_WARNINGS.has(v.rule) || !result.ok)))
     messages.push({ role: 'user', content: [{ type: 'text', text: buildFeedbackPrompt(result.violations, formatted) }] })
   }
   return finish({})

@@ -49,6 +49,8 @@ function renderComponent(c, catalog, policy) {
   // Open polymorphic props are listed separately, with only the values that make sense here.
   const props = c.props.filter(p => !escape.has(p.name) && !p.deprecated && !p.name.startsWith('UNSAFE') && !(poly.has(p.name) && p.kind !== 'enum'))
   if (props.length) lines.push('props: ' + props.map(p => propSignature(p, policy)).join('; '))
+  const usually = (c.usuallySet || []).filter(u => u.uses === u.of && !escape.has(u.prop) && !poly.has(u.prop))
+  if (usually.length) lines.push(`always set in the examples (pass these unless you have a reason not to): ${usually.map(u => u.prop).join(', ')}`)
   if (c.inheritedPropsSet) lines.push(c.openProps ? 'also: standard HTML attributes' : 'also: its HTML element\'s attributes (aria-*, id, onClick, …)')
   const storyOnly = policy.allowStoryPropsOnOpenTypes && c.openProps ? Object.keys(c.propsSeenInStoriesButNotInTypes || {}).filter(n => !/^(margin|padding|color|width|height)/.test(n)) : []
   const overrides = policy.propOverrides?.[c.id] || []
@@ -137,7 +139,8 @@ export function buildUserPrompt(description, { lang = 'jsx' } = {}) {
 
 export function buildFeedbackPrompt(violations, formatted) {
   const errors = violations.filter(v => v.severity === 'error').length
-  if (!errors) return `The code is compliant, but rendering it produced these React warnings:\n\n${formatted}\n\nReturn the full corrected JSON, still using only catalog components, props and values. Check which HTML element each component renders (for example, a description component may render a <p> that cannot contain layout components).`
+  if (!errors && !violations.some(v => v.rule === 'react-warning')) return `The code is compliant, but it leaves out props that the design system's examples always pass:\n\n${formatted}\n\nReturn the full corrected JSON with those props added (keep everything else), still using only catalog components, props and values. If a prop truly does not apply here, keep it out and say why in "notes".`
+  if (!errors) return `The code is compliant, but rendering it produced these warnings:\n\n${formatted}\n\nReturn the full corrected JSON, still using only catalog components, props and values. Check which HTML element each component renders (for example, a description component may render a <p> that cannot contain layout components).`
   return `The validator rejected that code with ${errors} error${errors === 1 ? '' : 's'}:\n\n${formatted}\n\nReturn the full corrected JSON. Fix every error using only catalog components, props and values. If a feature cannot be built within the catalog, remove it and report it in "gaps" rather than working around the rules.`
 }
 

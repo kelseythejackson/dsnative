@@ -2,11 +2,32 @@
 
 A design-system-native UI generator. It builds a machine-readable catalog of a React
 design system (components, props, variants, composition rules, usage examples and
-tokens), then checks generated screens against it. Generation is built on both in later
-stages.
+tokens), generates React screens from a description using only that catalog, checks every
+answer statically and by rendering it, reports what the system lacks as gaps, and shows the
+rendered screen next to its code.
 
-Status: **Stages 1 (catalog), 2 (validator) and 3 (generation loop + eval) are done.** The
-preview UI is not built yet.
+Status: **all four stages are done**: catalog, validator, generation loop with eval, and the
+preview studio.
+
+## One command
+
+```sh
+ant auth login                       # or set ANTHROPIC_API_KEY
+node bin/dsgen.js run vendor/primer-react/packages/react "A billing page with past invoices"
+```
+
+`run` builds or refreshes the catalog when needed (missing, built for another target, older
+than `dsgen.config.json`, or the installed version changed), generates, validates, renders,
+prints the result and opens it in the studio: the live screen beside its code, with violations,
+gaps and every attempt. `--no-studio` only prints; `--tsx` writes TSX.
+
+```sh
+npm start                            # the studio on its own: http://localhost:4400
+```
+
+In the studio you can describe new screens, edit the generated code and re-check it (validator
+plus headless render, with the preview updated), switch the preview between widths, and browse
+earlier screens and eval runs.
 
 ## Try it on GitHub Primer
 
@@ -65,9 +86,11 @@ node bin/dsgen.js eval evals/primer.json                                     # 1
    values, placement rules and one on-system example, the icon set, and the policy as rules.
    It is identical for every request, so it is cached (about 61k tokens for Primer).
 2. The model (`claude-opus-5-5` by default) returns JSON: `code`, `gaps`, `status`, `notes`.
-3. The validator checks the code. On errors, the violations (with allowed values and hints) go
-   back to the model, up to `--max-retries` (3). If it still fails, the code is returned with
-   its violations listed, never silently.
+3. The validator checks the code, and compliant code is rendered headlessly. Errors, React
+   warnings from the render and `usually-set-prop` warnings go back to the model (with allowed
+   values and hints), up to `--max-retries` (3). The best attempt is kept, so a retry never
+   replaces compliant code with worse code. If it still fails, the code is returned with its
+   violations listed, never silently.
 4. The final code is bundled with esbuild, wrapped in the system's providers, and mounted in
    jsdom; uncaught errors, React console errors and empty renders are reported.
 
@@ -92,12 +115,24 @@ generated module in two layers. Errors block; warnings and infos do not.
 | `raw-color`, `hard-coded-size`, `unknown-token` | hex/rgb/hsl colors, px/rem values, `var(--x)` for tokens that don't exist |
 | `composition` | subcomponents outside their parent, followed through local components (error when the stories prove it, warning when they mostly do or only the name says so) |
 | `disallowed-react-api`, `missing-default-export`, `syntax-error` | `createElement` and similar bypasses; the screen must be the default export |
-| `experimental-component` (info) | experimental components are allowed but flagged |
+| `experimental-component` (info) | experimental components are allowed but flagged (once per component) |
+| `usually-set-prop` (warning / info) | a prop the types call optional but every story passes, such as a table's column template; a warning (and a retry) when every example sets it, a note when most do. Enum and boolean props are left out, since those are stylistic choices |
 
 **Type check**: the module is compiled against the design system's own `.d.ts` files with
 a TypeScript language service, which catches what static rules cannot see (values held in
 variables, callback signatures, prop unions). Type errors on a line that already has a
 static error are dropped, since the static message is more specific.
+
+**Computed values.** A prop value that only reads constants in the file is resolved and checked
+like a literal: a const, a lookup (`ROLE[member.role]`, `STATE[s].variant`), an element of a
+const array reached through `.map(row => …)` (also after `.filter`, `.slice`, `.sort` or
+`useMemo`), or a local helper whose every `return` is one of these. In JSX output, TypeScript widens such values to plain `string` and reports them as type
+errors although the code is valid, so those widened-literal type errors are dropped for JSX and
+left to the static check; in TSX they stay, because the project's own compiler would reject
+them. Two things go unchecked in JSX: a value that depends on props or state, and a value
+inside data passed to a typed prop (for example a `field` in a data table's `columns`), where
+only TypeScript knows the allowed values and it widens right and wrong values alike. TSX output
+has neither gap.
 
 ## Policy defaults (`dsgen.config.json`)
 

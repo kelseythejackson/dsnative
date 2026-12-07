@@ -13,7 +13,7 @@ export function loadCatalog(catalogPath) {
 }
 
 export function createPipeline({ catalog, projectRoot, policy, lang = 'jsx', model, effort, maxRetries, render = true, callModel }) {
-  const validator = createValidator({ catalog, projectRoot, policy })
+  const validator = createValidator({ catalog, projectRoot, policy, lang })
   const system = buildSystemPrompt(catalog, { policy, lang })
   const caller = callModel || anthropicCaller()
   return {

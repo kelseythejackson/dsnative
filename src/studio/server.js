@@ -1,0 +1,169 @@
+// Studio: a local web UI. Type a screen description, watch the attempts, see the rendered
+// screen next to its code with violations and gaps; browse earlier screens and eval runs.
+import http from 'node:http'
+import fs from 'node:fs'
+import path from 'node:path'
+import crypto from 'node:crypto'
+import { fileURLToPath } from 'node:url'
+import { createPipeline, slugify, writeResult } from '../pipeline.js'
+import { createValidator } from '../validate/index.js'
+import { renderHeadless } from '../render/headless.js'
+import { bundleScreen } from '../render/bundle.js'
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+
+export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400, model, effort = 'medium', maxRetries = 3, callModel, log = () => {} }) {
+  const screensDir = path.join(outDir, 'screens')
+  const evalRoot = path.join(outDir, 'eval')
+  const pipelines = {}
+  const pipelineFor = lang => (pipelines[lang] ||= createPipeline({ catalog, projectRoot, policy, lang, model, effort, maxRetries, callModel }))
+  const validator = createValidator({ catalog, projectRoot, policy })
+  const bundles = new Map() // hash -> { js, css, errors }
+  let busy = false
+
+  async function previewFor(code, lang) {
+    const hash = crypto.createHash('sha1').update(lang + '\0' + code).digest('hex').slice(0, 16)
+    if (!bundles.has(hash)) bundles.set(hash, await bundleScreen(code, { catalog, projectRoot, lang, providers: policy?.previewProviders }))
+    const b = bundles.get(hash)
+    return { hash, buildErrors: b.errors }
+  }
+
+  // Only files inside .dsgen may be read through the API.
+  function readJsonInside(rel) {
+    const abs = path.resolve(outDir, rel)
+    if (!abs.startsWith(path.resolve(outDir) + path.sep) || !abs.endsWith('.json') || !fs.existsSync(abs)) return null
+    return JSON.parse(fs.readFileSync(abs, 'utf8'))
+  }
+
+  function listScreens() {
+    if (!fs.existsSync(screensDir)) return []
+    return fs.readdirSync(screensDir).filter(f => f.endsWith('.json')).map(f => {
+      const full = path.join(screensDir, f)
+      try {
+        const r = JSON.parse(fs.readFileSync(full, 'utf8'))
+        return { path: path.relative(outDir, full), name: f.replace(/\.json$/, ''), description: r.description, ok: r.ok, status: r.status, gaps: r.gaps?.length || 0, attempts: r.attempts?.length || 0, mtime: fs.statSync(full).mtimeMs }
+      } catch { return null }
+    }).filter(Boolean).sort((a, b) => b.mtime - a.mtime)
+  }
+
+  function listEvals() {
+    if (!fs.existsSync(evalRoot)) return []
+    return fs.readdirSync(evalRoot).filter(d => fs.existsSync(path.join(evalRoot, d, 'results.json'))).sort().reverse().map(d => {
+      const { summary, results } = JSON.parse(fs.readFileSync(path.join(evalRoot, d, 'results.json'), 'utf8'))
+      return {
+        stamp: d, summary,
+        results: results.map(r => ({ ...r, path: r.files?.result ? path.relative(outDir, path.resolve(projectRoot, r.files.result)) : null })),
+      }
+    })
+  }
+
+  const send = (res, status, body, type = 'application/json') => {
+    res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' })
+    res.end(type === 'application/json' ? JSON.stringify(body) : body)
+  }
+  const readBody = req => new Promise((resolve, reject) => {
+    let data = ''
+    req.on('data', c => { data += c; if (data.length > 2e6) reject(new Error('too large')) })
+    req.on('end', () => { try { resolve(data ? JSON.parse(data) : {}) } catch (e) { reject(e) } })
+  })
+
+  const server = http.createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://localhost')
+    try {
+      if (req.method === 'GET' && url.pathname === '/') return send(res, 200, fs.readFileSync(path.join(here, 'ui.html'), 'utf8'), 'text/html; charset=utf-8')
+
+      if (req.method === 'GET' && url.pathname === '/api/info') {
+        const ds = catalog.designSystem
+        const allowed = Object.values(catalog.components).filter(c => c.allowed)
+        return send(res, 200, {
+          designSystem: { name: ds.name, version: ds.version }, components: allowed.length,
+          tokens: catalog.tokens.length, model: model || 'claude-opus-5-5', maxRetries, busy,
+          screens: listScreens(), evals: listEvals().map(e => ({ stamp: e.stamp, summary: e.summary })),
+        })
+      }
+
+      if (req.method === 'GET' && url.pathname === '/api/result') {
+        const r = readJsonInside(url.searchParams.get('path') || '')
+        if (!r) return send(res, 404, { error: 'not found' })
+        const lang = (r.files?.code || r.codePath || '').endsWith('.tsx') ? 'tsx' : 'jsx'
+        const preview = r.code ? await previewFor(r.code, lang) : null
+        return send(res, 200, { ...r, lang, preview })
+      }
+
+      if (req.method === 'GET' && url.pathname === '/api/eval') {
+        const all = listEvals()
+        const stamp = url.searchParams.get('stamp')
+        return send(res, 200, (stamp ? all.find(e => e.stamp === stamp) : all[0]) || null)
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/generate') {
+        const { description, lang = 'jsx' } = await readBody(req)
+        if (!description?.trim()) return send(res, 400, { error: 'Describe the screen first.' })
+        if (busy) return send(res, 409, { error: 'A generation is already running.' })
+        busy = true
+        res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' })
+        const emit = (event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
+        try {
+          log(`generate: ${description.slice(0, 80)}`)
+          const r = await pipelineFor(lang).run(description, { onEvent: e => emit('progress', e) })
+          const name = `${slugify(description)}-${Date.now().toString(36)}`
+          const files = writeResult(r, { dir: screensDir, name, lang, description })
+          const preview = r.code ? await previewFor(r.code, lang) : null
+          emit('result', { ...r, description, lang, preview, path: path.relative(outDir, files.jsonPath) })
+        } catch (e) {
+          emit('failure', { error: e.message })
+        } finally {
+          busy = false
+          res.end()
+        }
+        return
+      }
+
+      // Re-check code edited in the UI: validator + headless render + fresh preview.
+      if (req.method === 'POST' && url.pathname === '/api/check') {
+        const { code, lang = 'jsx' } = await readBody(req)
+        const validation = validator.validate(code || '', { lang })
+        const render = validation.violations.some(v => v.rule === 'syntax-error') ? null : await renderHeadless(code, { catalog, projectRoot, lang, providers: policy?.previewProviders })
+        const preview = render ? await previewFor(code, lang) : null
+        return send(res, 200, { validation, render, preview })
+      }
+
+      const m = url.pathname.match(/^\/preview\/([0-9a-f]{16})(\.js|\.css)?$/)
+      if (req.method === 'GET' && m) {
+        const b = bundles.get(m[1])
+        if (!b) return send(res, 404, 'Preview expired; reload the screen.', 'text/plain')
+        if (m[2] === '.js') return send(res, 200, b.js, 'text/javascript; charset=utf-8')
+        if (m[2] === '.css') return send(res, 200, b.css, 'text/css; charset=utf-8')
+        return send(res, 200, previewHtml(m[1], b), 'text/html; charset=utf-8')
+      }
+
+      send(res, 404, { error: 'not found' })
+    } catch (e) {
+      if (!res.headersSent) send(res, 500, { error: e.message })
+      else res.end()
+    }
+  })
+
+  return new Promise((resolve, reject) => {
+    server.on('error', reject)
+    server.listen(port, '127.0.0.1', () => resolve({ url: `http://localhost:${server.address().port}`, close: () => { server.close(); validator.dispose(); Object.values(pipelines).forEach(p => p.dispose()) } }))
+  })
+}
+
+// The preview page reports runtime errors to the studio frame that hosts it.
+function previewHtml(hash, b) {
+  if (b.errors.length) return `<!doctype html><meta charset="utf-8"><pre style="font:13px ui-monospace,monospace;color:#b42318;padding:16px;white-space:pre-wrap">Build failed:\n${b.errors.map(e => e.message).join('\n').replace(/</g, '&lt;')}</pre>`
+  return `<!doctype html>
+<html data-color-mode="light" data-light-theme="light"><head><meta charset="utf-8"><title>preview</title>
+<link rel="stylesheet" href="/preview/${hash}.css"></head>
+<body><div id="root"></div>
+<script>
+window.__dsgen = { errors: [] }
+addEventListener('error', e => window.__dsgen.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+addEventListener('unhandledrejection', e => window.__dsgen.errors.push({ kind: 'unhandled-rejection', message: String(e.reason && e.reason.message || e.reason) }))
+let last = -1
+setInterval(() => { const n = window.__dsgen.errors.length; if (n !== last) { last = n; parent.postMessage({ type: 'dsgen-preview', errors: window.__dsgen.errors }, '*') } }, 300)
+</script>
+<script src="/preview/${hash}.js"></script>
+</body></html>`
+}

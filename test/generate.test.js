@@ -117,3 +117,11 @@ test('a render crash is an error', async () => {
   assert.equal(r.ok, false)
   assert.ok(r.violations.some(v => v.rule === 'render-error'))
 })
+
+test('info notes never trigger a retry', async () => {
+  const renderCheck = async () => ({ errors: [], warnings: [] })
+  const info = { ...validator, validate: code => { const r = validator.validate(code); return { ...r, violations: [...r.violations, { rule: 'usually-set-prop', severity: 'info', message: 'note', line: 1 }] } } }
+  const call = scripted([reply({ code: GOOD }), reply({ code: GOOD })])
+  const r = await generateScreen({ description: 'x', catalog, validator: info, callModel: call, renderCheck, maxRetries: 2 })
+  assert.equal(r.attempts.length, 1)
+})
