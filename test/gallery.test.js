@@ -136,6 +136,17 @@ test('gallery: frames render over HTTP', async () => {
     await page.goto(`${base}/index.html#acme-wc/gap-calendar`)
     assert.match(await page.textContent('#detail blockquote'), /A calendar/)
     assert.equal(await page.getAttribute('#detail iframe', 'src'), 'frames/acme-wc/gap-calendar.html')
+    // The frame loads at once (no lazy loading) and reports back, so no fallback shows.
+    assert.equal(await page.getAttribute('#detail iframe', 'loading'), null)
+    await page.waitForFunction(() => document.querySelector('#detail iframe').dataset.reported === '1')
+    assert.equal(await page.isHidden('#frame-missing'), true)
+
+    // A frame something blocks: after a few seconds the page says so and links to the screen.
+    const blocked = await browser.newPage()
+    await blocked.route('**/frames/**', r => r.abort('blockedbyclient'))
+    await blocked.goto(`${base}/index.html#acme-wc/gap-calendar`)
+    await blocked.waitForSelector('#frame-missing:not([hidden])', { timeout: 10_000 })
+    assert.equal(await blocked.getAttribute('#frame-missing a', 'href'), 'frames/acme-wc/gap-calendar.html')
   } finally {
     await browser.close()
     server.close()
