@@ -9,6 +9,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ensureWorkspace } from '../src/workspace.js'
 import { startStudio } from '../src/studio/server.js'
+import { renderCatalogReport } from '../src/report/catalog-report.js'
 import { renderHeadless, closeBrowser } from '../src/render/headless.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -81,10 +82,10 @@ test('render: an endless loop is cut off, and the next render still works', asyn
 })
 
 // node's fetch cannot set Host, so these use http.request directly.
-function request(pathname, { method = 'GET', headers = {}, body } = {}) {
+function request(pathname, { method = 'GET', headers = {}, body, token = studio.token } = {}) {
   const { port } = new URL(studio.url)
   return new Promise((resolve, reject) => {
-    const req = http.request({ host: '127.0.0.1', port, path: pathname, method, headers: { host: `localhost:${port}`, ...headers } }, res => {
+    const req = http.request({ host: '127.0.0.1', port, path: pathname, method, headers: { host: `localhost:${port}`, ...(pathname.startsWith('/api/') && token != null ? { 'x-dsnative-token': token } : {}), ...headers } }, res => {
       let data = ''
       res.on('data', c => { data += c })
       res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: data }))
@@ -139,4 +140,30 @@ test('studio: the preview page is locked down and its assets load from the sandb
   const ui = await request('/')
   assert.match(ui.headers['content-security-policy'], /frame-ancestors 'none'/)
   assert.match(ui.body, /sandbox="allow-scripts"/)
+})
+
+test('studio: the API needs the token from the printed link', async () => {
+  const json = { 'content-type': 'application/json' }
+  for (const token of [null, '', 'wrong', studio.token.slice(1)]) {
+    assert.equal((await request('/api/info', { token })).status, 401, String(token))
+    assert.equal((await request('/api/check', { method: 'POST', headers: json, body: checkBody, token })).status, 401, String(token))
+  }
+  // The token is only in the link the CLI opens, not in the page the studio serves.
+  assert.ok(studio.openUrl.endsWith(`/?token=${studio.token}`))
+  assert.ok(studio.token.length >= 32)
+  const ui = await request('/')
+  assert.equal(ui.status, 200)
+  assert.ok(!ui.body.includes(studio.token))
+})
+
+// Nothing a page loads by itself may come from another host (fonts used to come from Google).
+function assertNoRemoteLoads(html, label) {
+  const remote = html.match(/(?:\b(?:href|src)\s*=\s*["']?|url\(\s*["']?|@import\s+["']?)(?:https?:)?\/\/[^"')\s>]+/gi) || []
+  assert.deepEqual(remote, [], label)
+  assert.match(html, /@font-face \{ font-family: "Manrope";[^}]*url\(data:font\/woff2;base64,/, label)
+}
+
+test('studio and catalog report load no fonts or files from other hosts', async () => {
+  assertNoRemoteLoads((await request('/')).body, 'studio')
+  assertNoRemoteLoads(renderCatalogReport(ws.catalog), 'catalog report')
 })

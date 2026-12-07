@@ -64,6 +64,8 @@ before(async () => {
   }))
   gallery = await buildGallery({ evalDirs: [reactEval, wcEval], outDir: path.join(tmp, 'site') })
   const html = fs.readFileSync(path.join(gallery.outDir, 'index.html'), 'utf8')
+  assert.deepEqual(html.match(/(?:\b(?:href|src)\s*=\s*["']?|url\(\s*["']?|@import\s+["']?)(?:https?:)?\/\/[^"')\s>]+/gi) || [], [], 'gallery loads nothing from other hosts')
+  assert.match(html, /url\(data:font\/woff2;base64,/)
   data = JSON.parse(html.match(/<script id="data" type="application\/json">([\s\S]*?)<\/script>/)[1])
 })
 after(async () => { await closeBrowser(); fs.rmSync(tmp, { recursive: true, force: true }) })

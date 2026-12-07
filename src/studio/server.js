@@ -9,6 +9,7 @@ import { createPipeline, slugify, writeResult } from '../pipeline.js'
 import { createValidator } from '../validate/index.js'
 import { renderHeadless, closeBrowser } from '../render/headless.js'
 import { adapterForCatalog } from '../adapters/index.js'
+import { fontStyle } from '../fonts.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 
@@ -23,9 +24,21 @@ export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400,
   const validator = createValidator({ catalog, projectRoot, policy })
   const bundles = new Map() // hash -> { js, css, errors }
   let busy = false
+  // Every API call must carry this token, which only the link the CLI prints contains. The
+  // Host, Origin and Sec-Fetch checks below already stop pages in the browser; the token also
+  // stops anything that reaches the port without them (another local program, a browser that
+  // sends none of those headers). It travels in a custom header, which a cross-origin page
+  // cannot add without a preflight the studio never answers.
+  const token = crypto.randomBytes(24).toString('base64url')
+  const tokenOk = given => {
+    const a = Buffer.from(String(given || ''))
+    const b = Buffer.from(token)
+    return a.length === b.length && crypto.timingSafeEqual(a, b)
+  }
 
   async function previewFor(code, lang) {
-    const hash = crypto.createHash('sha1').update(lang + '\0' + code).digest('hex').slice(0, 16)
+    // Keyed with the token, so a preview's address cannot be worked out from its code.
+    const hash = crypto.createHmac('sha256', token).update(lang + '\0' + code).digest('hex').slice(0, 16)
     if (!bundles.has(hash)) bundles.set(hash, await adapter.preview(code, { catalog, projectRoot, lang, providers: policy?.previewProviders }))
     const b = bundles.get(hash)
     return { hash, buildErrors: b.errors }
@@ -105,8 +118,11 @@ export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400,
     const url = new URL(req.url, 'http://localhost')
     const refusal = refuse(req, url)
     if (refusal) return send(res, 403, { error: refusal })
+    if (url.pathname.startsWith('/api/') && !tokenOk(req.headers['x-dsnative-token'])) {
+      return send(res, 401, { error: 'Missing or wrong studio token. Open the studio with the link the terminal printed.' })
+    }
     try {
-      if (req.method === 'GET' && url.pathname === '/') return send(res, 200, fs.readFileSync(path.join(here, 'ui.html'), 'utf8'), 'text/html; charset=utf-8', { 'content-security-policy': "frame-ancestors 'none'" })
+      if (req.method === 'GET' && url.pathname === '/') return send(res, 200, fs.readFileSync(path.join(here, 'ui.html'), 'utf8').replace('<!--FONTS-->', () => fontStyle()), 'text/html; charset=utf-8', { 'content-security-policy': "frame-ancestors 'none'" })
 
       if (req.method === 'GET' && url.pathname === '/api/info') {
         const ds = catalog.designSystem
@@ -139,11 +155,16 @@ export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400,
         if (!description?.trim()) return send(res, 400, { error: 'Describe the screen first.' })
         if (busy) return send(res, 409, { error: 'A generation is already running.' })
         busy = true
+        // Closing the tab (or a dropped connection) stops the generation: no further model calls
+        // are paid for and the studio is free for the next request.
+        const stop = new AbortController()
+        res.on('close', () => { if (!res.writableFinished) stop.abort() })
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' })
-        const emit = (event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
+        const emit = (event, data) => { if (!stop.signal.aborted) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`) }
         try {
           log(`generate: ${description.slice(0, 80)}`)
-          const r = await pipelineFor(lang).run(description, { onEvent: e => emit('progress', e) })
+          const r = await pipelineFor(lang).run(description, { onEvent: e => emit('progress', e), signal: stop.signal })
+          if (stop.signal.aborted) { log('generate: stopped, the studio tab disconnected'); return }
           const name = `${slugify(description)}-${Date.now().toString(36)}`
           const files = writeResult(r, { dir: screensDir, name, lang, description })
           const preview = r.code ? await previewFor(r.code, lang) : null
@@ -192,7 +213,7 @@ export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400,
 
   return new Promise((resolve, reject) => {
     server.on('error', reject)
-    server.listen(port, '127.0.0.1', () => resolve({ url: `http://localhost:${server.address().port}`, close: async () => { server.close(); validator.dispose(); await Promise.all(Object.values(pipelines).map(p => p.dispose())); await closeBrowser() } }))
+    server.listen(port, '127.0.0.1', () => resolve({ url: `http://localhost:${server.address().port}`, token, openUrl: `http://localhost:${server.address().port}/?token=${token}`, close: async () => { server.close(); validator.dispose(); await Promise.all(Object.values(pipelines).map(p => p.dispose())); await closeBrowser() } }))
   })
 }
 

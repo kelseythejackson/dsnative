@@ -28,7 +28,7 @@ prints the result and opens it in the studio: the live screen beside its code, w
 gaps and every attempt. `--no-studio` only prints; `--tsx` writes TSX.
 
 ```sh
-npm start                            # the studio on its own: http://localhost:4400
+npm start                            # the studio on its own (opens the link with its token)
 ```
 
 In the studio you can describe new screens, edit the generated code and re-check it (validator
@@ -249,14 +249,21 @@ treats it that way.
   `Host` isn't the loopback address (stopping DNS rebinding), whose `Origin` is another site,
   that a browser marks cross-site, or that POST anything but JSON. A website open in the same
   browser therefore can't drive the studio.
+- **The studio's API needs a token.** Each start makes a random token, which only the link the
+  CLI prints (and opens) contains. The page keeps it for that tab, takes it out of the address
+  bar and sends it in a custom header with every API call. Anything that reaches the port
+  without it gets 401: another local program, or a browser that sends none of the headers
+  above. Preview addresses are keyed with the same token, so they can't be guessed from code.
+- **Closing the tab stops a generation.** When the browser disconnects, the model call in
+  flight is aborted and no retry follows, so nothing more is paid for.
 - **Previews are sandboxed.** The preview frame has `sandbox="allow-scripts"` (an opaque
   origin) and a policy that blocks fetch, XHR and WebSockets, so a screen can't call the
   studio's API.
 
 What leaves your machine: generation sends the catalog-based system prompt and your screen
 description to the Claude API with your own credentials. Validation and rendering make no
-network calls. The studio and the catalog report load their web fonts from Google Fonts in
-your browser; nothing else is sent anywhere.
+network calls. The studio, the catalog report and the gallery embed their fonts (from the
+Fontsource packages, SIL Open Font License), so opening them sends nothing anywhere.
 
 ## Policy defaults (`dsnative.config.json`)
 

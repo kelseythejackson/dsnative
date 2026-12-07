@@ -22,12 +22,12 @@ export function createPipeline({ catalog, projectRoot, policy, lang, model, effo
   return {
     system,
     lang,
-    async run(description, { onEvent } = {}) {
+    async run(description, { onEvent, signal } = {}) {
       const renderCheck = render ? code => renderHeadless(code, { catalog, projectRoot, lang, providers: policy?.previewProviders }) : null
-      const gen = await generateScreen({ description, catalog, validator, model, effort, lang, maxRetries, callModel: caller, policy, system, onEvent, renderCheck })
+      const gen = await generateScreen({ description, catalog, validator, model, effort, lang, maxRetries, callModel: caller, policy, system, onEvent, renderCheck, signal })
       // Code that never passed the validator was not rendered inside the loop; render it once
       // so the result still says whether it runs.
-      if (render && gen.code.trim() && !gen.render) gen.render = await renderCheck(gen.code)
+      if (render && !gen.stopped && gen.code.trim() && !gen.render) gen.render = await renderCheck(gen.code)
       return gen
     },
     /** Frees the type checker and closes the headless browser. */

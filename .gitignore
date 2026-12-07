@@ -2,3 +2,4 @@ node_modules/
 .dsnative/
 vendor/
 .dsgen/
+docs/case-study.*

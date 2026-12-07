@@ -10,6 +10,7 @@
 // scripts so they load in frames with an opaque origin and from file://.
 import fs from 'node:fs'
 import path from 'node:path'
+import { fontStyle } from '../fonts.js'
 import { fileURLToPath } from 'node:url'
 import { adapterForCatalog } from '../adapters/index.js'
 
@@ -172,7 +173,7 @@ export async function buildGallery({ evalDirs, outDir, log = () => {} }) {
     repository: repository ? repository.replace(/^git\+/, '').replace(/\.git$/, '') : null,
     systems,
   }
-  const page = fs.readFileSync(path.join(here, 'page.html'), 'utf8').replace('/*DATA*/', () => scriptJson(data))
+  const page = fs.readFileSync(path.join(here, 'page.html'), 'utf8').replace('<!--FONTS-->', () => fontStyle()).replace('/*DATA*/', () => scriptJson(data))
   fs.writeFileSync(path.join(out, 'index.html'), page)
   return { outDir: out, systems: systems.map(s => ({ slug: s.slug, name: s.name, cases: s.cases.length, failed: s.cases.filter(c => !c.frame).map(c => c.id) })) }
 }

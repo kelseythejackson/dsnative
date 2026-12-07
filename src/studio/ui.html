@@ -4,9 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>dsnative studio</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono&family=Instrument+Sans:wght@500;600&family=Manrope:wght@400;600;700&display=swap">
+<!--FONTS-->
 <script>
   // Theme: saved choice wins, otherwise follow the OS.
   (() => { const t = localStorage.getItem('dsnative-theme'); if (t) document.documentElement.dataset.theme = t })()
@@ -238,6 +236,24 @@
 <script>
 const $ = s => document.querySelector(s)
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+// The studio's API needs the token from the link the terminal printed. Keep it for this tab and
+// take it out of the address bar, so it doesn't end up in history or a shared screenshot.
+const TOKEN = (() => {
+  const u = new URL(location.href)
+  const t = u.searchParams.get('token')
+  if (t) {
+    sessionStorage.setItem('dsnative-token', t)
+    u.searchParams.delete('token')
+    history.replaceState(null, '', u.pathname + u.search + u.hash)
+  }
+  return t || sessionStorage.getItem('dsnative-token') || ''
+})()
+class TokenError extends Error {}
+async function api(url, opts = {}) {
+  const resp = await fetch(url, { ...opts, headers: { ...opts.headers, 'x-dsnative-token': TOKEN } })
+  if (resp.status === 401) throw new TokenError((await resp.json()).error)
+  return resp
+}
 const state = { info: null, side: 'screens', lang: 'jsx', current: null, tab: 'code', editing: false, running: false, steps: [], evalData: null, runtimeErrors: [], selectedPath: null }
 
 const SEV = { error: 'Violation', warning: 'Warning', info: 'Note' }
@@ -258,7 +274,7 @@ $('#theme').onclick = () => {
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 1600) }
 
 async function loadInfo() {
-  state.info = await (await fetch('/api/info')).json()
+  state.info = await (await api('/api/info')).json()
   const i = state.info
   if (!i.langs.includes(state.lang)) state.lang = i.defaultLang
   $('#ds').innerHTML = `<b>${esc(i.designSystem.name)}</b> ${esc(i.designSystem.version)}`
@@ -299,7 +315,7 @@ $('#new').onclick = () => { state.current = null; state.selectedPath = null; sta
 async function openResult(p) {
   state.selectedPath = p; state.evalData = null; state.steps = []; state.editing = false; state.runtimeErrors = []
   renderList()
-  const r = await (await fetch('/api/result?path=' + encodeURIComponent(p))).json()
+  const r = await (await api('/api/result?path=' + encodeURIComponent(p))).json()
   state.current = r; state.lang = r.lang || state.info?.defaultLang || 'jsx'
   state.tab = r.ok ? 'code' : 'issues'
   renderMain()
@@ -307,7 +323,7 @@ async function openResult(p) {
 
 async function openEval(stamp) {
   state.current = null; state.selectedPath = null
-  state.evalData = await (await fetch('/api/eval' + (stamp ? '?stamp=' + encodeURIComponent(stamp) : ''))).json()
+  state.evalData = await (await api('/api/eval' + (stamp ? '?stamp=' + encodeURIComponent(stamp) : ''))).json()
   renderList(); renderMain()
 }
 
@@ -486,7 +502,7 @@ window.addEventListener('message', e => {
 async function recheck() {
   const code = $('#editor').value
   const btn = $('#check'); btn.disabled = true; btn.textContent = 'Checking…'
-  const res = await (await fetch('/api/check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, lang: state.lang }) })).json()
+  const res = await (await api('/api/check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, lang: state.lang }) })).json()
   const v = res.validation
   const extra = res.render ? [...res.render.errors.map(e => ({ rule: 'render-error', severity: 'error', message: e.message, line: null })), ...res.render.warnings.map(w => ({ rule: state.info?.renderWarningRule || 'react-warning', severity: 'warning', message: w.message.replace(/%s/g, ''), line: null }))] : []
   const violations = [...v.violations, ...extra]
@@ -506,7 +522,7 @@ async function generate() {
   renderMain(); $('#desc').value = descKeep; $('#go').disabled = true
   const setSteps = () => { const p = $('#progress'); if (p) p.innerHTML = stepsHtml() }
   try {
-    const resp = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ description, lang: state.lang }) })
+    const resp = await api('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ description, lang: state.lang }) })
     if (!resp.ok) { const j = await resp.json(); throw new Error(j.error) }
     const reader = resp.body.getReader(); const dec = new TextDecoder(); let buf = ''
     for (;;) {
@@ -566,7 +582,10 @@ function openFromHash() {
   return true
 }
 addEventListener('hashchange', openFromHash)
-loadInfo().then(() => { if (!openFromHash()) renderMain() })
+loadInfo().then(() => { if (!openFromHash()) renderMain() }).catch(e => {
+  if (!(e instanceof TokenError)) throw e
+  $('#main').innerHTML = `<div class="empty">${esc(e.message)}</div>`
+})
 </script>
 </body>
 </html>

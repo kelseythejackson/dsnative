@@ -36,6 +36,8 @@ const scripted = replies => {
 }
 const TABS = '<x-tabs label="Plan"><x-tab slot="tab" selected>Monthly</x-tab><x-tab-panel><p>€9</p></x-tab-panel></x-tabs>'
 
+const studioApi = (studio, pathname, opts = {}) => fetch(studio.url + pathname, { ...opts, headers: { ...opts.headers, 'x-dsnative-token': studio.token } })
+
 test('html prompt: utilities fold into families with a responsive marker', () => {
   const { text, breakpoints } = compactUtilities(['a-gap--1', 'a-gap--2', 'a-gap--1@md', 'a-gap--2@md', 'a-stack', 'a-hide@sm', 'a-text--lg', 'a-text--sm', 'a-text--lg@md'])
   assert.equal(text, 'a-gap--{1|2}*, a-hide*, a-stack, a-text--{lg*|sm}')
@@ -124,9 +126,9 @@ test('html pipeline: console errors while rendering are warnings, not retries', 
 test('html studio: info, check and a preview page that loads the library', async () => {
   const studio = await startStudio({ catalog: cat, projectRoot: root, outDir: tmp, policy: {}, port: 0, maxRetries: 0, callModel: scripted([]) })
   try {
-    const info = await (await fetch(studio.url + '/api/info')).json()
+    const info = await (await studioApi(studio, '/api/info')).json()
     assert.deepEqual([info.designSystem.framework, info.langs, info.defaultLang, info.renderWarningRule], ['html', ['html'], 'html', 'browser-warning'])
-    const res = await (await fetch(studio.url + '/api/check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: TABS, lang: 'html' }) })).json()
+    const res = await (await studioApi(studio, '/api/check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: TABS, lang: 'html' }) })).json()
     assert.equal(res.validation.ok, true)
     assert.equal(res.render.ok, true)
     const { hash } = res.preview

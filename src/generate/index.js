@@ -8,6 +8,7 @@ import { formatViolations } from '../validate/index.js'
 
 // Warnings worth another attempt: props the examples always set, plus the adapter's render
 // warnings when it says they are the code's fault (React's own are).
+const STOPPED = 'Stopped before finishing.'
 const DEFAULT_RENDER_WARNING = { rule: 'react-warning', label: 'React reported while rendering', retry: true }
 
 export const DEFAULT_MODEL = 'claude-opus-5-5'
@@ -27,14 +28,14 @@ export function estimateCost(model, usage) {
 
 /** The default model call: streamed (long outputs), structured JSON, cached system prompt. */
 export function anthropicCaller({ client = new Anthropic(), maxTokens = 32000 } = {}) {
-  return async ({ model, system, messages, effort }) => {
+  return async ({ model, system, messages, effort, signal }) => {
     const stream = client.messages.stream({
       model,
       max_tokens: maxTokens,
       system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
       messages,
       output_config: { effort, format: { type: 'json_schema', schema: OUTPUT_SCHEMA } },
-    })
+    }, { signal })
     return stream.finalMessage()
   }
 }
@@ -85,7 +86,7 @@ const addUsage = (a, u) => ({
 export async function generateScreen({
   description, catalog, validator, model = DEFAULT_MODEL, effort = 'medium', lang = 'jsx',
   maxRetries = 3, callModel = anthropicCaller(), policy, system, onEvent = () => {},
-  renderCheck = null,
+  renderCheck = null, signal,
 }) {
   const t0 = Date.now()
   // The framework's own wording for the system prompt, the request and the retry feedback.
@@ -100,12 +101,14 @@ export async function generateScreen({
   let last = null
 
   for (let attempt = 1; attempt <= maxRetries + 1; attempt++) {
+    if (signal?.aborted) return finish({ error: STOPPED, stopped: true })
     onEvent({ type: 'request', attempt })
     const ta = Date.now()
     let message
     try {
-      message = await callModel({ model, system, messages, effort })
+      message = await callModel({ model, system, messages, effort, signal })
     } catch (e) {
+      if (signal?.aborted) return finish({ error: STOPPED, stopped: true })
       return finish({ error: e instanceof Anthropic.APIError ? `API error ${e.status}: ${e.message}` : e.message })
     }
     usage = addUsage(usage, message.usage || {})
@@ -149,7 +152,7 @@ export async function generateScreen({
   }
   return finish({})
 
-  function finish({ error }) {
+  function finish({ error, stopped }) {
     const v = last?.validation
     return {
       ok: !error && !!v?.ok,
@@ -167,6 +170,7 @@ export async function generateScreen({
       model,
       ms: Date.now() - t0,
       ...(error ? { error } : {}),
+      ...(stopped ? { stopped: true } : {}),
     }
   }
 }

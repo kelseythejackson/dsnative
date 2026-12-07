@@ -1,6 +1,7 @@
 // Render the catalog as a single self-contained, browsable HTML page for human review.
 import fs from 'node:fs'
 import path from 'node:path'
+import { fontStyle } from '../fonts.js'
 
 export function writeCatalogReport(catalog, outPath) {
   fs.mkdirSync(path.dirname(outPath), { recursive: true })
@@ -16,9 +17,7 @@ export function renderCatalogReport(catalog) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono&family=Instrument+Sans:wght@500;600&family=Manrope:wght@400;600;700&display=swap">
+${fontStyle()}
 <script>(() => { const t = localStorage.getItem('dsnative-theme'); if (t) document.documentElement.dataset.theme = t })()</script>
 <style>
 /* dsnative / Soft Studio tokens, shared with the studio UI */

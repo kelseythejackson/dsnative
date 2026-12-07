@@ -177,7 +177,7 @@ async function main() {
     }
     const { startStudio } = await import('../src/studio/server.js')
     const studio = await startStudio({ catalog: ws.catalog, projectRoot: ws.projectRoot, outDir, policy: ws.policy, port: Number(flags.port || 4400), ...opts, log: m => console.error(`  · ${m}`) })
-    const url = studio.url + (screenPath ? `/#screen=${encodeURIComponent(screenPath)}` : '')
+    const url = studio.openUrl + (screenPath ? `/#screen=${encodeURIComponent(screenPath)}` : '')
     console.error(`\nStudio: ${url}  (Ctrl+C to stop)`)
     if (!flags['no-open']) {
       const { spawn } = await import('node:child_process')
