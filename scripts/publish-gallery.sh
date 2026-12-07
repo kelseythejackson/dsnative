@@ -4,7 +4,11 @@
 # The branch is checked out in a worktree under .dsnative/ (ignored; or wherever it already is), so your working tree and
 # current branch are untouched. Nothing is pushed: the script prints the push command.
 set -e
-[ $# -gt 0 ] || { echo "Usage: sh scripts/publish-gallery.sh <eval-folder>..." >&2; exit 1; }
+[ $# -gt 0 ] || {
+  echo "Nothing built: pass the eval folders to publish, one per design system. For example:" >&2
+  echo "  scripts/publish-gallery.sh .dsnative/eval/<time> ../other-workspace/.dsnative/eval/<time>" >&2
+  exit 1
+}
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 site="$repo/.dsnative/gh-pages"
 
