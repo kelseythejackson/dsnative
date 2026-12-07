@@ -1,5 +1,7 @@
 // Static compliance rules. Every check here reads the catalog; nothing is specific to one
 // design system. Input is a single generated module (JSX or TSX source).
+import { closest } from '../../../validate/closest.js'
+export { closest }
 import { parseCode, traverse, jsxName, literalValue, collectImports } from '../ingest/jsx-analysis.js'
 
 // React APIs generated screens may use. Anything else from 'react' (createElement,
@@ -92,26 +94,6 @@ function isDsSource(index, src) {
 function companionOf(index, src) {
   for (const name of index.companions.keys()) if (src === name || src.startsWith(name + '/')) return name
   return null
-}
-
-function levenshtein(a, b) {
-  const m = a.length, n = b.length
-  const d = Array.from({ length: m + 1 }, (_, i) => [i, ...new Array(n).fill(0)])
-  for (let j = 1; j <= n; j++) d[0][j] = j
-  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) {
-    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
-  }
-  return d[m][n]
-}
-
-export function closest(name, candidates, max = 3) {
-  const lower = name.toLowerCase()
-  return candidates
-    .map(c => ({ c, d: c.toLowerCase().includes(lower) || lower.includes(c.toLowerCase()) ? 1 : levenshtein(lower, c.toLowerCase()) }))
-    .filter(x => x.d <= Math.max(2, Math.floor(name.length / 3)))
-    .sort((a, b) => a.d - b.d)
-    .slice(0, max)
-    .map(x => x.c)
 }
 
 function htmlHint(index, tag) {

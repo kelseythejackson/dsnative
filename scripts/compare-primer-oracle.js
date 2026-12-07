@@ -1,9 +1,11 @@
 // Verification only (not used by the tool): compare our extracted catalog with Primer's
 // own hand-maintained docs metadata, @primer/react/generated/components.json.
 import fs from 'node:fs'
+import path from 'node:path'
+import { workspaceDir } from '../src/names.js'
 import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
-const catalog = JSON.parse(fs.readFileSync(process.argv[2] || '.dsgen/catalog.json', 'utf8'))
+const catalog = JSON.parse(fs.readFileSync(process.argv[2] || path.join(workspaceDir(process.cwd()), 'catalog.json'), 'utf8'))
 const oracle = require('@primer/react/generated/components.json').components
 
 const ours = new Map()

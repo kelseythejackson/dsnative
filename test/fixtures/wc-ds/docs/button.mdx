@@ -1,0 +1,34 @@
+---
+title: Button
+---
+
+## Variants
+
+```html
+<div class="x-stack x-gap--s">
+  <x-button variant="primary">Save</x-button>
+  <x-button variant="danger" disabled>Delete</x-button>
+</div>
+```
+
+<Demo>
+  ```html
+  <p class="x-stack x-text--lg@md">
+    <x-button variant="huge" size="m">Huge</x-button>
+    <x-legacy></x-legacy>
+  </p>
+  ```
+</Demo>
+
+## Off-system
+
+```html
+<p class="fancy"><x-button onclick="go()">Go</x-button><x-unknown></x-unknown></p>
+<script>console.log(1)</script>
+```
+
+Prose that mentions `<p>` only:
+
+```html
+<p>No custom elements here.</p>
+```

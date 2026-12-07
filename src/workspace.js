@@ -7,6 +7,7 @@ import { detectConfig, loadConfig } from './config.js'
 import { buildCatalog, writeCatalog, SCHEMA_VERSION } from './ingest/index.js'
 import { writeCatalogReport } from './report/catalog-report.js'
 import { resolvePackage } from './ingest/resolve.js'
+import { workspaceDir, configFile } from './names.js'
 
 export function staleReason({ catalogPath, configPath, config, projectRoot }) {
   if (!fs.existsSync(catalogPath)) return 'no catalog yet'
@@ -25,24 +26,45 @@ export function staleReason({ catalogPath, configPath, config, projectRoot }) {
   return null
 }
 
+/** Whether two targets name the same design system: the same string, or the same path. */
+export function sameTarget(a, b, projectRoot) {
+  if (!a || !b) return false
+  return a === b || path.resolve(projectRoot, a) === path.resolve(projectRoot, b)
+}
+
+// Fields detection owns; everything else in a config is policy the user may have edited.
+const DETECTED_FIELDS = ['framework', 'stories', 'docs', 'tokens', 'companionPackages', 'typesFrom', 'target']
+
+/**
+ * Write a freshly detected config. Re-detecting the same target keeps the user's policy edits;
+ * a different target starts from that design system's defaults, and the old file is kept
+ * beside it as <name>.bak. Returns { raw, replaced }.
+ */
+export function writeDetectedConfig({ configPath, detected, previous, projectRoot }) {
+  const { baseDir, ...toWrite } = detected.raw
+  const same = previous && sameTarget(previous.target, toWrite.target, projectRoot)
+  if (same) for (const k of Object.keys(previous)) if (!DETECTED_FIELDS.includes(k)) toWrite[k] = previous[k]
+  const replaced = previous && !same ? previous.target || '(no target)' : null
+  if (replaced) fs.copyFileSync(configPath, configPath + '.bak')
+  fs.writeFileSync(configPath, JSON.stringify(toWrite, null, 2) + '\n')
+  return { raw: toWrite, replaced }
+}
+
 /**
  * ensureWorkspace({ target, cwd, outDir, configPath, force, log })
  * -> { catalog, catalogPath, policy, projectRoot, rebuilt }
  */
-export async function ensureWorkspace({ target, cwd = process.cwd(), outDir = path.join(cwd, '.dsgen'), configPath = path.join(cwd, 'dsgen.config.json'), force = false, log = () => {} }) {
+export async function ensureWorkspace({ target, cwd = process.cwd(), outDir = workspaceDir(cwd), configPath = configFile(cwd), force = false, log = () => {} }) {
   const projectRoot = path.dirname(configPath)
   let raw = fs.existsSync(configPath) ? JSON.parse(fs.readFileSync(configPath, 'utf8')) : null
-  if (!raw || (target && raw.target !== target) || force) {
-    if (!target) throw new Error('No dsgen.config.json here. Pass the design system to use: a package name or path.')
+  if (!raw || (target && !sameTarget(raw.target, target, projectRoot)) || force) {
+    if (!target) throw new Error('No dsnative.config.json here. Pass the design system to use: a package name or path.')
     log(`Detecting settings for ${target}…`)
     const detected = detectConfig(target, projectRoot)
     for (const n of detected.notes) log(`  · ${n}`)
-    const { baseDir, ...toWrite } = detected.raw
-    // Keep policy edits from an existing config when only re-detecting the same target.
-    if (raw && raw.target === target) for (const k of Object.keys(raw)) if (!['stories', 'docs', 'tokens', 'companionPackages', 'typesFrom', 'target'].includes(k)) toWrite[k] = raw[k]
-    fs.writeFileSync(configPath, JSON.stringify(toWrite, null, 2) + '\n')
-    log(`  · Wrote ${path.relative(cwd, configPath)}`)
-    raw = toWrite
+    const written = writeDetectedConfig({ configPath, detected, previous: raw, projectRoot })
+    log(`  · Wrote ${path.relative(cwd, configPath)}${written.replaced ? ` (it was for ${written.replaced}; the old one is in ${path.basename(configPath)}.bak)` : ''}`)
+    raw = written.raw
   }
   const catalogPath = path.join(outDir, 'catalog.json')
   const reason = force ? 'rebuild requested' : staleReason({ catalogPath, configPath, config: raw, projectRoot })

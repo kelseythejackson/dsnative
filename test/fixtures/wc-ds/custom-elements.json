@@ -1,0 +1,67 @@
+{
+  "schemaVersion": "1.0.0",
+  "modules": [
+    {
+      "kind": "javascript-module",
+      "path": "src/tabs.ts",
+      "declarations": [
+        {
+          "kind": "class", "name": "XTabs", "customElement": true, "tagName": "x-tabs",
+          "description": "A set of tabs and their panels.",
+          "attributes": [
+            { "name": "label", "type": { "text": "string" }, "description": "Accessible name.", "fieldName": "label" },
+            { "name": "activation", "type": { "text": "XTabsActivation" }, "default": "'automatic'", "description": "When a focused tab is selected.", "fieldName": "activation" },
+            { "name": "heading-level", "type": { "text": "XHeadingLevel | undefined" }, "description": "Heading level of the panels.", "fieldName": "headingLevel" }
+          ],
+          "members": [
+            { "kind": "field", "name": "label", "type": { "text": "string" } },
+            { "kind": "field", "name": "selectedIndex", "type": { "text": "number" }, "description": "Index of the selected tab." },
+            { "kind": "field", "name": "_internal", "privacy": "private" }
+          ],
+          "events": [{ "name": "x-change", "type": { "text": "CustomEvent" }, "description": "The selection changed." }],
+          "slots": [{ "name": "tab", "description": "The tabs." }, { "name": "", "description": "The panels." }],
+          "cssParts": [{ "name": "tablist", "description": "The row of tabs." }]
+        },
+        {
+          "kind": "class", "name": "XTab", "customElement": true, "tagName": "x-tab",
+          "description": "One tab of a `<x-tabs>`. Place it in the tabs' `tab` slot.",
+          "attributes": [{ "name": "selected", "type": { "text": "boolean" }, "description": "Whether it is selected.", "fieldName": "selected" }]
+        },
+        {
+          "kind": "class", "name": "XTabPanel", "customElement": true, "tagName": "x-tab-panel",
+          "description": "One panel of a `<x-tabs>`."
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/button.ts",
+      "declarations": [
+        {
+          "kind": "class", "name": "XButton", "customElement": true, "tagName": "x-button",
+          "description": "A button.",
+          "members": [
+            { "kind": "field", "name": "form", "type": { "text": "HTMLFormElement | null" }, "readonly": true, "description": "The owning form. Use the form attribute to associate it with a form by id." },
+            { "kind": "field", "name": "value", "type": { "text": "string" }, "description": "Submitted with the form." }
+          ],
+          "attributes": [
+            { "name": "variant", "type": { "text": "XButtonVariant" }, "default": "'default'", "description": "Appearance.", "fieldName": "variant" },
+            { "name": "size", "type": { "text": "'s' | 'm' | 'l'" }, "description": "Size.", "fieldName": "size" },
+            { "name": "disabled", "type": { "text": "boolean" }, "description": "Disables it.", "fieldName": "disabled" },
+            { "name": "step", "type": { "text": "number | 'any'" }, "description": "Step.", "fieldName": "step" },
+            { "name": "mystery", "type": { "text": "XMystery" }, "description": "A type the declarations do not define.", "fieldName": "mystery" }
+          ],
+          "events": [{ "name": "x-press", "description": "Pressed." }],
+          "slots": [{ "name": "", "description": "Label." }, { "name": "start", "description": "Leading icon." }],
+          "cssParts": [{ "name": "base", "description": "The native button." }],
+          "cssProperties": [{ "name": "--x-button-bg", "description": "Background.", "default": "var(--x-color-action)" }]
+        },
+        {
+          "kind": "class", "name": "XLegacy", "customElement": true, "tagName": "x-legacy",
+          "description": "Old.", "deprecated": "Use x-button."
+        },
+        { "kind": "function", "name": "helper" }
+      ]
+    }
+  ]
+}

@@ -1,41 +1,69 @@
 {
-  "name": "dsgen",
+  "name": "dsnative",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
-  "description": "Design-system-native UI generator",
-  "bin": {
-    "dsgen": "./bin/dsgen.js"
+  "description": "Generate UI screens built only from your design system: React or web components, validated and rendered before you see them",
+  "keywords": [
+    "design-system",
+    "ui-generation",
+    "react",
+    "web-components",
+    "custom-elements",
+    "validator",
+    "claude",
+    "ai"
+  ],
+  "author": "Kelsey Jackson",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kelseythejackson/dsnative.git"
   },
+  "homepage": "https://github.com/kelseythejackson/dsnative#readme",
+  "bugs": "https://github.com/kelseythejackson/dsnative/issues",
+  "bin": {
+    "dsnative": "./bin/dsnative.js"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "test": "node --test \"test/*.test.js\"",
     "setup:primer": "sh scripts/fetch-primer.sh",
-    "ingest:primer": "node bin/dsgen.js ingest vendor/primer-react/packages/react",
+    "ingest:primer": "node bin/dsnative.js ingest vendor/primer-react/packages/react",
     "verify:primer": "node scripts/compare-primer-oracle.js",
     "verify:stories": "node scripts/validate-stories.js vendor/primer-react/packages/react --types",
-    "start": "node bin/dsgen.js studio vendor/primer-react/packages/react"
+    "start": "node bin/dsnative.js studio vendor/primer-react/packages/react"
+  },
+  "engines": {
+    "node": ">=22"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
-    "@babel/generator": "^8.1.5",
     "@babel/parser": "^8.1.5",
     "@babel/traverse": "^8.1.5",
+    "@fontsource-variable/instrument-sans": "^5.3.1",
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@fontsource/dm-mono": "^5.3.1",
+    "esbuild": "^0.28.2",
+    "fast-glob": "^3.3.3",
+    "json5": "^2.2.3",
+    "parse5": "^8.1.1",
+    "playwright-core": "^1.65.2",
+    "react-docgen": "^8.0.4",
+    "typescript": "^5.9.3"
+  },
+  "devDependencies": {
     "@primer/primitives": "^11.10.0",
     "@primer/react": "^38.48.0",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@types/react-is": "^19.3.0",
-    "esbuild": "^0.28.2",
-    "fast-glob": "^3.3.3",
-    "jsdom": "^31.0.1",
-    "json5": "^2.2.3",
     "react": "^19.3.1",
-    "react-docgen": "^8.0.4",
     "react-dom": "^19.3.1",
-    "react-is": "^19.3.1",
-    "typescript": "^5.9.3"
-  },
-  "engines": {
-    "node": ">=20"
+    "react-is": "^19.3.1"
   }
 }

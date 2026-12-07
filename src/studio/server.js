@@ -7,8 +7,9 @@ import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { createPipeline, slugify, writeResult } from '../pipeline.js'
 import { createValidator } from '../validate/index.js'
-import { renderHeadless } from '../render/headless.js'
-import { bundleScreen } from '../render/bundle.js'
+import { renderHeadless, closeBrowser } from '../render/headless.js'
+import { adapterForCatalog } from '../adapters/index.js'
+import { fontStyle } from '../fonts.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 
@@ -16,19 +17,34 @@ export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400,
   const screensDir = path.join(outDir, 'screens')
   const evalRoot = path.join(outDir, 'eval')
   const pipelines = {}
+  const adapter = adapterForCatalog(catalog)
+  // A language the framework doesn't write (say, tsx for an HTML design system) falls back to its default.
+  const langOf = lang => (adapter.langs.includes(lang) ? lang : adapter.defaultLang)
   const pipelineFor = lang => (pipelines[lang] ||= createPipeline({ catalog, projectRoot, policy, lang, model, effort, maxRetries, callModel }))
   const validator = createValidator({ catalog, projectRoot, policy })
   const bundles = new Map() // hash -> { js, css, errors }
   let busy = false
+  // Every API call must carry this token, which only the link the CLI prints contains. The
+  // Host, Origin and Sec-Fetch checks below already stop pages in the browser; the token also
+  // stops anything that reaches the port without them (another local program, a browser that
+  // sends none of those headers). It travels in a custom header, which a cross-origin page
+  // cannot add without a preflight the studio never answers.
+  const token = crypto.randomBytes(24).toString('base64url')
+  const tokenOk = given => {
+    const a = Buffer.from(String(given || ''))
+    const b = Buffer.from(token)
+    return a.length === b.length && crypto.timingSafeEqual(a, b)
+  }
 
   async function previewFor(code, lang) {
-    const hash = crypto.createHash('sha1').update(lang + '\0' + code).digest('hex').slice(0, 16)
-    if (!bundles.has(hash)) bundles.set(hash, await bundleScreen(code, { catalog, projectRoot, lang, providers: policy?.previewProviders }))
+    // Keyed with the token, so a preview's address cannot be worked out from its code.
+    const hash = crypto.createHmac('sha256', token).update(lang + '\0' + code).digest('hex').slice(0, 16)
+    if (!bundles.has(hash)) bundles.set(hash, await adapter.preview(code, { catalog, projectRoot, lang, providers: policy?.previewProviders }))
     const b = bundles.get(hash)
     return { hash, buildErrors: b.errors }
   }
 
-  // Only files inside .dsgen may be read through the API.
+  // Only files inside .dsnative may be read through the API.
   function readJsonInside(rel) {
     const abs = path.resolve(outDir, rel)
     if (!abs.startsWith(path.resolve(outDir) + path.sep) || !abs.endsWith('.json') || !fs.existsSync(abs)) return null
@@ -57,26 +73,62 @@ export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400,
     })
   }
 
-  const send = (res, status, body, type = 'application/json') => {
-    res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' })
+  // Every response: no caching, no MIME sniffing, and no framing by other sites.
+  const send = (res, status, body, type = 'application/json', headers = {}) => {
+    res.writeHead(status, {
+      'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
+      'content-security-policy': "frame-ancestors 'self'", ...headers,
+    })
     res.end(type === 'application/json' ? JSON.stringify(body) : body)
   }
   const readBody = req => new Promise((resolve, reject) => {
     let data = ''
-    req.on('data', c => { data += c; if (data.length > 2e6) reject(new Error('too large')) })
-    req.on('end', () => { try { resolve(data ? JSON.parse(data) : {}) } catch (e) { reject(e) } })
+    req.on('data', c => {
+      data += c
+      if (data.length > 2e6) { reject(Object.assign(new Error('Request body too large.'), { status: 413 })); req.destroy() }
+    })
+    req.on('end', () => { try { resolve(data ? JSON.parse(data) : {}) } catch { reject(Object.assign(new Error('Request body is not valid JSON.'), { status: 400 })) } })
   })
+
+  // The studio listens on loopback only, but a page open in the user's browser can still send
+  // requests to it. Refuse anything that did not come from the studio itself:
+  // - Host must name the loopback address and port, so a rebinding DNS name cannot reach us;
+  // - Origin, when the browser sends one, must be the studio's own (a sandboxed preview frame
+  //   sends "null" and is refused too);
+  // - a POST must be JSON, which a cross-site form or no-cors request cannot send.
+  const allowedOrigins = () => {
+    const port = server.address().port
+    return { hosts: new Set([`localhost:${port}`, `127.0.0.1:${port}`, `[::1]:${port}`]), origins: new Set([`http://localhost:${port}`, `http://127.0.0.1:${port}`, `http://[::1]:${port}`]) }
+  }
+  // The preview's own script and stylesheet are the exception to the cross-site rule: the
+  // sandboxed frame that loads them has an opaque origin, so the browser labels those requests
+  // cross-site. They are plain GETs of bundles that hold no secrets.
+  function refuse(req, url) {
+    const { hosts, origins } = allowedOrigins()
+    if (!hosts.has(String(req.headers.host || '').toLowerCase())) return 'Unexpected Host header.'
+    const origin = req.headers.origin
+    if (origin !== undefined && !origins.has(origin)) return 'Cross-origin requests are not allowed.'
+    const previewAsset = req.method === 'GET' && /^\/preview\/[0-9a-f]{16}\.(js|css)$/.test(url.pathname)
+    if (req.headers['sec-fetch-site'] === 'cross-site' && !previewAsset) return 'Cross-site requests are not allowed.'
+    if (req.method === 'POST' && !/^application\/json\b/i.test(req.headers['content-type'] || '')) return 'POST bodies must be application/json.'
+    return null
+  }
 
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost')
+    const refusal = refuse(req, url)
+    if (refusal) return send(res, 403, { error: refusal })
+    if (url.pathname.startsWith('/api/') && !tokenOk(req.headers['x-dsnative-token'])) {
+      return send(res, 401, { error: 'Missing or wrong studio token. Open the studio with the link the terminal printed.' })
+    }
     try {
-      if (req.method === 'GET' && url.pathname === '/') return send(res, 200, fs.readFileSync(path.join(here, 'ui.html'), 'utf8'), 'text/html; charset=utf-8')
+      if (req.method === 'GET' && url.pathname === '/') return send(res, 200, fs.readFileSync(path.join(here, 'ui.html'), 'utf8').replace('<!--FONTS-->', () => fontStyle()), 'text/html; charset=utf-8', { 'content-security-policy': "frame-ancestors 'none'" })
 
       if (req.method === 'GET' && url.pathname === '/api/info') {
         const ds = catalog.designSystem
         const allowed = Object.values(catalog.components).filter(c => c.allowed)
         return send(res, 200, {
-          designSystem: { name: ds.name, version: ds.version }, components: allowed.length,
+          designSystem: { name: ds.name, version: ds.version, framework: adapter.name }, langs: adapter.langs, defaultLang: adapter.defaultLang, renderWarningRule: adapter.renderWarning?.rule || 'react-warning', components: allowed.length,
           tokens: catalog.tokens.length, model: model || 'claude-opus-5-5', maxRetries, busy,
           screens: listScreens(), evals: listEvals().map(e => ({ stamp: e.stamp, summary: e.summary })),
         })
@@ -85,7 +137,7 @@ export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400,
       if (req.method === 'GET' && url.pathname === '/api/result') {
         const r = readJsonInside(url.searchParams.get('path') || '')
         if (!r) return send(res, 404, { error: 'not found' })
-        const lang = (r.files?.code || r.codePath || '').endsWith('.tsx') ? 'tsx' : 'jsx'
+        const lang = langOf(r.lang || path.extname(r.files?.code || r.codePath || '').slice(1))
         const preview = r.code ? await previewFor(r.code, lang) : null
         return send(res, 200, { ...r, lang, preview })
       }
@@ -97,15 +149,22 @@ export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400,
       }
 
       if (req.method === 'POST' && url.pathname === '/api/generate') {
-        const { description, lang = 'jsx' } = await readBody(req)
+        const body = await readBody(req)
+        const description = body.description
+        const lang = langOf(body.lang)
         if (!description?.trim()) return send(res, 400, { error: 'Describe the screen first.' })
         if (busy) return send(res, 409, { error: 'A generation is already running.' })
         busy = true
+        // Closing the tab (or a dropped connection) stops the generation: no further model calls
+        // are paid for and the studio is free for the next request.
+        const stop = new AbortController()
+        res.on('close', () => { if (!res.writableFinished) stop.abort() })
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' })
-        const emit = (event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
+        const emit = (event, data) => { if (!stop.signal.aborted) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`) }
         try {
           log(`generate: ${description.slice(0, 80)}`)
-          const r = await pipelineFor(lang).run(description, { onEvent: e => emit('progress', e) })
+          const r = await pipelineFor(lang).run(description, { onEvent: e => emit('progress', e), signal: stop.signal })
+          if (stop.signal.aborted) { log('generate: stopped, the studio tab disconnected'); return }
           const name = `${slugify(description)}-${Date.now().toString(36)}`
           const files = writeResult(r, { dir: screensDir, name, lang, description })
           const preview = r.code ? await previewFor(r.code, lang) : null
@@ -121,7 +180,9 @@ export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400,
 
       // Re-check code edited in the UI: validator + headless render + fresh preview.
       if (req.method === 'POST' && url.pathname === '/api/check') {
-        const { code, lang = 'jsx' } = await readBody(req)
+        const body = await readBody(req)
+        const code = body.code
+        const lang = langOf(body.lang)
         const validation = validator.validate(code || '', { lang })
         const render = validation.violations.some(v => v.rule === 'syntax-error') ? null : await renderHeadless(code, { catalog, projectRoot, lang, providers: policy?.previewProviders })
         const preview = render ? await previewFor(code, lang) : null
@@ -134,35 +195,41 @@ export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400,
         if (!b) return send(res, 404, 'Preview expired; reload the screen.', 'text/plain')
         if (m[2] === '.js') return send(res, 200, b.js, 'text/javascript; charset=utf-8')
         if (m[2] === '.css') return send(res, 200, b.css, 'text/css; charset=utf-8')
-        return send(res, 200, previewHtml(m[1], b), 'text/html; charset=utf-8')
+        // The studio frames this page with sandbox="allow-scripts" (an opaque origin, so the
+        // screen cannot call the studio's API with its cookies or origin), and the policy below
+        // also blocks fetch, XHR, WebSocket and beacons from the screen's code.
+        const studioOrigin = `http://${req.headers.host}`
+        return send(res, 200, previewHtml(m[1], b, studioOrigin), 'text/html; charset=utf-8', {
+          'content-security-policy': "connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'",
+        })
       }
 
       send(res, 404, { error: 'not found' })
     } catch (e) {
-      if (!res.headersSent) send(res, 500, { error: e.message })
+      if (!res.headersSent) send(res, e.status || 500, { error: e.message })
       else res.end()
     }
   })
 
   return new Promise((resolve, reject) => {
     server.on('error', reject)
-    server.listen(port, '127.0.0.1', () => resolve({ url: `http://localhost:${server.address().port}`, close: () => { server.close(); validator.dispose(); Object.values(pipelines).forEach(p => p.dispose()) } }))
+    server.listen(port, '127.0.0.1', () => resolve({ url: `http://localhost:${server.address().port}`, token, openUrl: `http://localhost:${server.address().port}/?token=${token}`, close: async () => { server.close(); validator.dispose(); await Promise.all(Object.values(pipelines).map(p => p.dispose())); await closeBrowser() } }))
   })
 }
 
 // The preview page reports runtime errors to the studio frame that hosts it.
-function previewHtml(hash, b) {
+function previewHtml(hash, b, studioOrigin) {
   if (b.errors.length) return `<!doctype html><meta charset="utf-8"><pre style="font:13px ui-monospace,monospace;color:#b42318;padding:16px;white-space:pre-wrap">Build failed:\n${b.errors.map(e => e.message).join('\n').replace(/</g, '&lt;')}</pre>`
   return `<!doctype html>
 <html data-color-mode="light" data-light-theme="light"><head><meta charset="utf-8"><title>preview</title>
 <link rel="stylesheet" href="/preview/${hash}.css"></head>
-<body><div id="root"></div>
+<body>${b.body || '<div id="root"></div>'}
 <script>
-window.__dsgen = { errors: [] }
-addEventListener('error', e => window.__dsgen.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
-addEventListener('unhandledrejection', e => window.__dsgen.errors.push({ kind: 'unhandled-rejection', message: String(e.reason && e.reason.message || e.reason) }))
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+addEventListener('unhandledrejection', e => window.__dsnative.errors.push({ kind: 'unhandled-rejection', message: String(e.reason && e.reason.message || e.reason) }))
 let last = -1
-setInterval(() => { const n = window.__dsgen.errors.length; if (n !== last) { last = n; parent.postMessage({ type: 'dsgen-preview', errors: window.__dsgen.errors }, '*') } }, 300)
+setInterval(() => { const n = window.__dsnative.errors.length; if (n !== last) { last = n; parent.postMessage({ type: 'dsnative-preview', errors: window.__dsnative.errors }, ${JSON.stringify(studioOrigin)}) } }, 300)
 </script>
 <script src="/preview/${hash}.js"></script>
 </body></html>`

@@ -3,16 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>dsgen studio</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono&family=Instrument+Sans:wght@500;600&family=Manrope:wght@400;600;700&display=swap">
+<title>dsnative studio</title>
+<!--FONTS-->
 <script>
   // Theme: saved choice wins, otherwise follow the OS.
-  (() => { const t = localStorage.getItem('dsgen-theme'); if (t) document.documentElement.dataset.theme = t })()
+  (() => { const t = localStorage.getItem('dsnative-theme'); if (t) document.documentElement.dataset.theme = t })()
 </script>
 <style>
-  /* dsgen / Soft Studio tokens (Figma: DSGen, collection "dsgen / Soft Studio") */
+  /* dsnative / Soft Studio tokens (Figma: DSGen, collection "dsgen / Soft Studio") */
   :root {
     color-scheme: light;
     --board: #ECE8FC; --bg: #F6F4FF; --surface: #FFFFFF; --surface2: #EFEBFF;
@@ -217,7 +215,7 @@
 </head>
 <body>
 <header>
-  <div class="brand">dsgen</div>
+  <div class="brand">dsnative</div>
   <div class="ds" id="ds">Loading…</div>
   <div class="spacer"></div>
   <div class="pill" id="model"></div>
@@ -238,6 +236,24 @@
 <script>
 const $ = s => document.querySelector(s)
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+// The studio's API needs the token from the link the terminal printed. Keep it for this tab and
+// take it out of the address bar, so it doesn't end up in history or a shared screenshot.
+const TOKEN = (() => {
+  const u = new URL(location.href)
+  const t = u.searchParams.get('token')
+  if (t) {
+    sessionStorage.setItem('dsnative-token', t)
+    u.searchParams.delete('token')
+    history.replaceState(null, '', u.pathname + u.search + u.hash)
+  }
+  return t || sessionStorage.getItem('dsnative-token') || ''
+})()
+class TokenError extends Error {}
+async function api(url, opts = {}) {
+  const resp = await fetch(url, { ...opts, headers: { ...opts.headers, 'x-dsnative-token': TOKEN } })
+  if (resp.status === 401) throw new TokenError((await resp.json()).error)
+  return resp
+}
 const state = { info: null, side: 'screens', lang: 'jsx', current: null, tab: 'code', editing: false, running: false, steps: [], evalData: null, runtimeErrors: [], selectedPath: null }
 
 const SEV = { error: 'Violation', warning: 'Warning', info: 'Note' }
@@ -252,14 +268,15 @@ const EXAMPLES = [
 $('#theme').onclick = () => {
   const dark = getComputedStyle(document.documentElement).colorScheme === 'dark'
   const next = dark ? 'light' : 'dark'
-  document.documentElement.dataset.theme = next; localStorage.setItem('dsgen-theme', next)
+  document.documentElement.dataset.theme = next; localStorage.setItem('dsnative-theme', next)
 }
 
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 1600) }
 
 async function loadInfo() {
-  state.info = await (await fetch('/api/info')).json()
+  state.info = await (await api('/api/info')).json()
   const i = state.info
+  if (!i.langs.includes(state.lang)) state.lang = i.defaultLang
   $('#ds').innerHTML = `<b>${esc(i.designSystem.name)}</b> ${esc(i.designSystem.version)}`
   $('#model').textContent = `${i.components} components, ${i.tokens} tokens, ${i.model}, up to ${i.maxRetries} retries`
   renderList()
@@ -282,7 +299,7 @@ function renderList() {
       <button class="item ${state.evalData?.stamp === x.stamp ? 'on' : ''}" data-stamp="${esc(x.stamp)}">
         <div class="t">${esc(x.stamp.replace('T', ' ').replace(/-(\d\d)-(\d\d)$/, ':$1:$2'))}</div>
         <div class="m">${x.summary.complianceAfterRetries.count}/${x.summary.cases} compliant · ${x.summary.renders.count}/${x.summary.renders.of} render · $${x.summary.costUsd}</div>
-      </button>`).join('') : '<div class="empty">No eval runs yet. Run: dsgen eval evals/&lt;file&gt;.json</div>'
+      </button>`).join('') : '<div class="empty">No eval runs yet. Run: dsnative eval evals/&lt;file&gt;.json</div>'
   }
 }
 
@@ -298,15 +315,15 @@ $('#new').onclick = () => { state.current = null; state.selectedPath = null; sta
 async function openResult(p) {
   state.selectedPath = p; state.evalData = null; state.steps = []; state.editing = false; state.runtimeErrors = []
   renderList()
-  const r = await (await fetch('/api/result?path=' + encodeURIComponent(p))).json()
-  state.current = r; state.lang = r.lang || 'jsx'
+  const r = await (await api('/api/result?path=' + encodeURIComponent(p))).json()
+  state.current = r; state.lang = r.lang || state.info?.defaultLang || 'jsx'
   state.tab = r.ok ? 'code' : 'issues'
   renderMain()
 }
 
 async function openEval(stamp) {
   state.current = null; state.selectedPath = null
-  state.evalData = await (await fetch('/api/eval' + (stamp ? '?stamp=' + encodeURIComponent(stamp) : ''))).json()
+  state.evalData = await (await api('/api/eval' + (stamp ? '?stamp=' + encodeURIComponent(stamp) : ''))).json()
   renderList(); renderMain()
 }
 
@@ -320,7 +337,7 @@ function renderMain() {
       <textarea id="desc" placeholder="Describe a screen, e.g. 'A team members page with roles and an invite field'">${esc(r?.description || '')}</textarea>
       <div class="row">
         <button class="btn primary" id="go" ${state.running ? 'disabled' : ''}>${r ? 'Generate again' : 'Generate'}</button>
-        <div class="lang"><button data-l="jsx" class="${state.lang === 'jsx' ? 'on' : ''}">JSX</button><button data-l="tsx" class="${state.lang === 'tsx' ? 'on' : ''}">TSX</button></div>
+        ${(state.info?.langs || []).length > 1 ? `<div class="lang">${state.info.langs.map(l => `<button data-l="${esc(l)}" class="${state.lang === l ? 'on' : ''}">${esc(l.toUpperCase())}</button>`).join('')}</div>` : ''}
         <span class="hint">⌘/Ctrl + Enter to generate</span>
         <div class="progress" id="progress">${stepsHtml()}</div>
       </div>
@@ -372,7 +389,7 @@ function workHtml(r) {
         <div class="tabs" id="vp"><button data-w="100%" class="on">Full</button><button data-w="768px">Tablet</button><button data-w="390px">Mobile</button></div>
         ${r.preview ? `<a class="btn" href="/preview/${r.preview.hash}" target="_blank" rel="noopener">Open</a>` : ''}
       </div>
-      <div class="frame-wrap">${r.preview ? `<iframe id="frame" src="/preview/${r.preview.hash}" title="Rendered screen"></iframe>` : `<div class="empty">Nothing to render.</div>`}</div>
+      <div class="frame-wrap">${r.preview ? `<iframe id="frame" src="/preview/${r.preview.hash}" title="Rendered screen" sandbox="allow-scripts"></iframe>` : `<div class="empty">Nothing to render.</div>`}</div>
       <div id="runtime"></div>
     </div>
     <div class="card">
@@ -427,7 +444,7 @@ function paneHtml(r) {
     <dt>Tokens</dt><dd>${u.input_tokens ?? 0} in · ${u.cache_read_input_tokens ?? 0} cached · ${u.cache_creation_input_tokens ?? 0} cache write · ${u.output_tokens ?? 0} out</dd>
     <dt>Cost</dt><dd>${r.costUsd != null ? '$' + r.costUsd.toFixed(4) : 'n/a'}</dd>
     <dt>Time</dt><dd>${r.ms ? (r.ms / 1000).toFixed(1) + 's' : 'n/a'}</dd>
-    <dt>Headless render</dt><dd>${rd ? (rd.ok ? 'mounted without errors' : 'failed') + (rd.errors.length ? ': ' + esc(rd.errors.map(e => e.message).join('; ')) : '') + (rd.warnings.length ? ` · ${rd.warnings.length} React warning(s)` : '') : 'not run'}</dd>
+    <dt>Headless render</dt><dd>${rd ? (rd.ok ? 'mounted without errors' : 'failed') + (rd.errors.length ? ': ' + esc(rd.errors.map(e => e.message).join('; ')) : '') + (rd.warnings.length ? ` · ${rd.warnings.length} console warning(s)` : '') : 'not run'}</dd>
     <dt>Notes</dt><dd>${esc(r.notes || '—')}</dd>
   </dl>`
 }
@@ -476,7 +493,8 @@ function showRuntime() {
   box.innerHTML = state.runtimeErrors.length ? `<div class="runtime">Runtime errors in the browser:\n${state.runtimeErrors.map(e => esc(e.message)).join('\n')}</div>` : ''
 }
 window.addEventListener('message', e => {
-  if (e.data?.type !== 'dsgen-preview') return
+  // Only the preview frame may report; the sandboxed frame's origin is the string "null".
+  if (e.source !== $('#frame')?.contentWindow || e.data?.type !== 'dsnative-preview') return
   state.runtimeErrors = e.data.errors || []
   showRuntime()
 })
@@ -484,9 +502,9 @@ window.addEventListener('message', e => {
 async function recheck() {
   const code = $('#editor').value
   const btn = $('#check'); btn.disabled = true; btn.textContent = 'Checking…'
-  const res = await (await fetch('/api/check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, lang: state.lang }) })).json()
+  const res = await (await api('/api/check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, lang: state.lang }) })).json()
   const v = res.validation
-  const extra = res.render ? [...res.render.errors.map(e => ({ rule: 'render-error', severity: 'error', message: e.message, line: null })), ...res.render.warnings.map(w => ({ rule: 'react-warning', severity: 'warning', message: w.message.replace(/%s/g, ''), line: null }))] : []
+  const extra = res.render ? [...res.render.errors.map(e => ({ rule: 'render-error', severity: 'error', message: e.message, line: null })), ...res.render.warnings.map(w => ({ rule: state.info?.renderWarningRule || 'react-warning', severity: 'warning', message: w.message.replace(/%s/g, ''), line: null }))] : []
   const violations = [...v.violations, ...extra]
   state.current = { ...state.current, code, violations, ok: !violations.some(x => x.severity === 'error'), render: res.render, preview: res.preview || state.current.preview, edited: true }
   state.editing = false; state.runtimeErrors = []
@@ -504,7 +522,7 @@ async function generate() {
   renderMain(); $('#desc').value = descKeep; $('#go').disabled = true
   const setSteps = () => { const p = $('#progress'); if (p) p.innerHTML = stepsHtml() }
   try {
-    const resp = await fetch('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ description, lang: state.lang }) })
+    const resp = await api('/api/generate', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ description, lang: state.lang }) })
     if (!resp.ok) { const j = await resp.json(); throw new Error(j.error) }
     const reader = resp.body.getReader(); const dec = new TextDecoder(); let buf = ''
     for (;;) {
@@ -535,7 +553,7 @@ async function generate() {
 }
 
 function evalView(d) {
-  if (!d) return '<div class="welcome"><h2>No eval runs yet</h2>Run <code>dsgen eval evals/primer.json</code> to create one.</div>'
+  if (!d) return '<div class="welcome"><h2>No eval runs yet</h2>Run <code>dsnative eval evals/primer.json</code> to create one.</div>'
   const s = d.summary
   const tile = (lbl, val, sub) => `<div class="tile"><div class="lbl">${lbl}</div><div class="val">${val}</div><div class="sub">${sub}</div></div>`
   const yn = b => b === null || b === undefined ? '<span class="na">–</span>' : b ? '<span class="y">yes</span>' : '<span class="no">no</span>'
@@ -564,7 +582,10 @@ function openFromHash() {
   return true
 }
 addEventListener('hashchange', openFromHash)
-loadInfo().then(() => { if (!openFromHash()) renderMain() })
+loadInfo().then(() => { if (!openFromHash()) renderMain() }).catch(e => {
+  if (!(e instanceof TokenError)) throw e
+  $('#main').innerHTML = `<div class="empty">${esc(e.message)}</div>`
+})
 </script>
 </body>
 </html>

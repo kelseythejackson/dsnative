@@ -1,0 +1,177 @@
+// The system prompt for web component design systems, built from the catalog: every element
+// with its attributes, slots and placement rules, the native elements and utility classes a
+// screen may use, and one on-system example per element family from the library's docs. The
+// rules section states the same policy the HTML validator enforces. Deterministic for a given
+// catalog and policy, so it caches.
+import { resolveHtmlPolicy } from './validate.js'
+
+const MAX_EXAMPLE_CHARS = 1400
+const MAX_TYPE_CHARS = 110
+const BREAKPOINT = /@([a-z0-9]+)$/i
+
+function sentences(text, n = 1, max = 160) {
+  if (!text) return ''
+  const s = text.replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s/).slice(0, n).join(' ')
+  return s.length > max ? s.slice(0, max - 1) + '…' : s
+}
+
+function attributeSignature(p) {
+  let type
+  if (p.kind === 'boolean') type = 'boolean (present = on; leave it out for off)'
+  else if (p.kind === 'enum') type = p.values.map(v => JSON.stringify(String(v))).join(' | ')
+  else if (p.kind === 'number') type = 'number' + (p.values?.length ? ` | ${p.values.map(v => JSON.stringify(String(v))).join(' | ')}` : '')
+  else type = 'text'
+  if (type.length > MAX_TYPE_CHARS) type = type.slice(0, MAX_TYPE_CHARS - 1) + '…'
+  const def = p.default != null && p.default !== '' && p.kind !== 'boolean' ? ` = ${JSON.stringify(String(p.default).replace(/^'(.*)'$/, '$1'))}` : ''
+  const desc = sentences(p.description, 1, 110)
+  return `${p.name}: ${type}${def}${desc ? ` — ${desc}` : ''}`
+}
+
+/**
+ * Utility classes grouped by family, with responsive variants folded into one marker:
+ *   mn-gap--{0|1|2|3|4|6|8}*   (* = also with @sm, @md, @lg, @xl)
+ */
+export function compactUtilities(names) {
+  const breakpoints = new Set()
+  const responsive = new Set()
+  const bases = []
+  for (const n of names) {
+    const m = n.match(BREAKPOINT)
+    if (m) { breakpoints.add(m[1]); responsive.add(n.slice(0, -m[0].length)) } else bases.push(n)
+  }
+  for (const b of responsive) if (!bases.includes(b)) bases.push(b)
+  const families = new Map()
+  for (const b of bases.sort()) {
+    const i = b.indexOf('--')
+    const [fam, val] = i > 0 ? [b.slice(0, i), b.slice(i + 2)] : [b, null]
+    if (!families.has(fam)) families.set(fam, [])
+    families.get(fam).push({ val, star: responsive.has(b) })
+  }
+  const parts = []
+  for (const [fam, vals] of families) {
+    const plain = vals.find(v => v.val == null)
+    const variants = vals.filter(v => v.val != null)
+    if (plain) parts.push(fam + (plain.star ? '*' : ''))
+    if (!variants.length) continue
+    const allStar = variants.every(v => v.star)
+    const list = variants.map(v => v.val + (v.star && !allStar ? '*' : ''))
+    parts.push(variants.length === 1 ? `${fam}--${list[0]}${allStar ? '*' : ''}` : `${fam}--{${list.join('|')}}${allStar ? '*' : ''}`)
+  }
+  const order = ['sm', 'md', 'lg', 'xl']
+  return { text: parts.join(', '), breakpoints: [...breakpoints].sort((a, b) => order.indexOf(a) - order.indexOf(b) || a.localeCompare(b)) }
+}
+
+function renderElement(c, catalog, policy) {
+  const tag = c.tag || c.id
+  const lines = []
+  const notes = []
+  if (c.status === 'experimental') notes.push('experimental')
+  if (c.rules?.requiresAncestor) notes.push(`must be inside <${c.rules.requiresAncestor}>`)
+  else if (c.parentId) {
+    const parents = Object.keys(c.usage?.parents || {}).filter(k => catalog.components[k])
+    if (parents.length) notes.push(`goes inside ${parents.map(p => `<${p}>`).join(' or ')}`)
+  }
+  const u = c.usage
+  const slotValues = Object.keys(u?.propValues?.slot || {})
+  if (u && u.occurrences >= 3 && (u.propPresence?.slot || 0) === u.occurrences && slotValues.length === 1) notes.push(`always with slot="${slotValues[0]}"`)
+  lines.push(`### <${tag}>${notes.length ? ` [${notes.join('; ')}]` : ''}`)
+  const desc = sentences(c.description, 2, 240)
+  if (desc) lines.push(desc)
+  const escape = new Set(policy.escapeHatchAttributes)
+  const attrs = c.props.filter(p => !p.deprecated && !escape.has(p.name))
+  const overrides = policy.propOverrides?.[c.id] || []
+  if (attrs.length) lines.push('attributes:\n' + attrs.map(p => `- ${attributeSignature(p)}`).join('\n'))
+  if (overrides.length) lines.push(`also allowed: ${overrides.join(', ')}`)
+  const slots = (c.slots || []).map(s => `- ${s.name ? `"${s.name}"` : '(default)'}${s.description ? ` — ${sentences(s.description, 1, 110)}` : ''}`)
+  if (slots.length) lines.push(`slots:\n${slots.join('\n')}`)
+  const usually = (c.usuallySet || []).filter(s => s.uses === s.of)
+  if (usually.length) lines.push(`always set in the examples (set these unless you have a reason not to): ${usually.map(s => s.prop).join(', ')}`)
+  return lines.join('\n')
+}
+
+function pickExample(group, catalog) {
+  for (const c of group) {
+    for (const id of c.examples || []) {
+      const ex = catalog.examples[id]
+      if (ex && ex.clean && !ex.truncated && ex.code.length <= MAX_EXAMPLE_CHARS) return ex
+    }
+  }
+  return null
+}
+
+function rootId(c, catalog) {
+  let cur = c
+  for (let i = 0; i < 6 && cur.rules?.requiresAncestor && catalog.components[cur.rules.requiresAncestor]; i++) cur = catalog.components[cur.rules.requiresAncestor]
+  if (cur === c && c.parentId && catalog.components[c.parentId]) return c.parentId
+  return cur.id
+}
+
+export function buildSystemPrompt(catalog, { policy: override } = {}) {
+  const policy = resolveHtmlPolicy(catalog, override)
+  const ds = catalog.designSystem
+  const allowed = Object.values(catalog.components).filter(c => c.allowed)
+  const groups = new Map()
+  for (const c of allowed) {
+    const top = rootId(c, catalog)
+    const key = catalog.components[top]?.allowed ? top : c.id
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(c)
+  }
+  const utilities = Object.keys(catalog.utilities || {})
+  const { text: utilityText, breakpoints } = compactUtilities(utilities)
+  const out = []
+
+  out.push(`You generate screens as plain HTML that uses only the ${ds.name} web components (version ${ds.version}). Your markup goes straight into an app, so it must follow the catalog below exactly. A validator checks every rule and rejects the markup otherwise.`)
+
+  out.push(`## Output
+Return JSON with:
+- "code": one HTML fragment: the markup that goes inside the page body. No <!doctype>, <html>, <head> or <body>, no <script> or <style>. The library's script and stylesheets are already on the page. Put sample content in the markup as plain text.
+- "gaps": everything the request needs that the catalog does not provide. Name the missing piece precisely (e.g. "date picker element", "line chart"), say what it was needed for, and what you did instead (left out, or the closest catalog element). Empty when nothing is missing.
+- "status": "complete" when the whole request is built from the catalog; "partial" when parts are missing and listed in gaps; "unsupported" when the core of the request cannot be built at all (then "code" may be a minimal fragment or empty).
+- "notes": one or two sentences about choices a reviewer should know. Empty if none.`)
+
+  const rules = [
+    `Use only the custom elements listed below, exactly as named, with only their listed attributes and values. Never invent an element, attribute or value. Every custom element needs an end tag: <${allowed[0]?.tag || 'x-el'}></${allowed[0]?.tag || 'x-el'}>, never self-closed.`,
+    `Native HTML elements allowed: ${policy.allowedHtmlElements.join(', ')}. Nothing else: no ${['div', 'span', 'button', 'input', 'select', 'textarea', 'form', 'label', 'dialog', 'details'].filter(t => !policy.allowedHtmlElements.includes(t)).join(', ')}. Controls, containers and layout come from the library's elements and utility classes.`,
+    'Boolean attributes are on when present: write `disabled`, and leave it out for off. Never write disabled="false".',
+    'Global attributes are fine on any element: id, hidden, lang, dir, title, role, tabindex, aria-*, data-*. Point aria-labelledby, aria-describedby, for and form only at ids in the same fragment.',
+    `No styling escape hatches: no ${policy.escapeHatchAttributes.join(' or ')} attribute, no <style>. ${utilities.length ? `The class attribute takes only the utility classes listed below.` : 'No class attribute: the library has no utility classes.'}`,
+    'No inline event handlers (onclick and the like) and no scripts: behavior comes from the elements themselves.',
+    'slot="name" goes on a direct child of the element that has that slot. Leave slot out for the default slot. Text and children without slot="…" go to the default slot, so an element whose slots list has no (default) shows none of it: give a field its initial text with the value attribute.',
+    'Parts marked "must be inside" go inside that element; parts marked "always with slot" need that slot attribute.',
+    policy.inlineSvgIcons
+      ? 'Icons: an inline <svg> is allowed only inside one of the library\'s elements (usually in a slot such as start or end), drawn with plain shapes (path, circle, rect, line, polyline, polygon, g). Give decorative icons aria-hidden="true".'
+      : 'No inline <svg>.',
+    'Deprecated elements are not listed and must not be used.',
+    'If something the request asks for is not in the catalog, do not build a substitute from raw HTML or invent it: leave it out or use the closest real element, and report it in "gaps".',
+  ]
+  out.push(`## Rules (enforced by the validator)\n${rules.map(r => `- ${r}`).join('\n')}`)
+
+  if (utilities.length) {
+    const sample = utilities.find(n => /--[^@]+$/.test(n) && !BREAKPOINT.test(n)) || utilities[0]
+    const fam = sample.includes('--') ? sample.slice(0, sample.indexOf('--')) : sample
+    out.push(`## Utility classes
+The only classes allowed. {a|b} lists a family's variants: ${fam}--{a|b} means ${fam}--a and ${fam}--b.${breakpoints.length ? ` * marks classes that also come with a breakpoint suffix (${breakpoints.map(b => `@${b}`).join(', ')}) that applies the class from that width up; combine them, e.g. one value plain and another with @${breakpoints.at(-2) || breakpoints[0]}.` : ''}
+${utilityText}`)
+  }
+
+  out.push('## Elements')
+  for (const key of [...groups.keys()].sort()) {
+    const list = groups.get(key).sort((a, b) => (a.id === key ? -1 : b.id === key ? 1 : a.id.localeCompare(b.id)))
+    const block = list.map(c => renderElement(c, catalog, policy))
+    const ex = pickExample(list, catalog)
+    if (ex) block.push(`Example (from the library's docs):\n\`\`\`html\n${ex.code}\n\`\`\``)
+    out.push(block.join('\n\n'))
+  }
+  return out.join('\n\n')
+}
+
+export function buildUserPrompt(description) {
+  return `Build this screen as a single HTML fragment:\n\n${description.trim()}`
+}
+
+export function buildFeedbackPrompt(violations, formatted) {
+  const errors = violations.filter(v => v.severity === 'error').length
+  if (!errors) return `The markup is compliant, but it leaves out attributes that the design system's examples always set:\n\n${formatted}\n\nReturn the full corrected JSON with those attributes added (keep everything else), still using only catalog elements, attributes, values and utility classes. If one truly does not apply here, keep it out and say why in "notes".`
+  return `The validator rejected that markup with ${errors} error${errors === 1 ? '' : 's'}:\n\n${formatted}\n\nReturn the full corrected JSON. Fix every error using only catalog elements, attributes, values and utility classes. If a feature cannot be built within the catalog, remove it and report it in "gaps" rather than working around the rules.`
+}

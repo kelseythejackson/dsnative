@@ -8,7 +8,7 @@ import { detectConfig } from '../src/config.js'
 import { buildCatalog } from '../src/ingest/index.js'
 import { createValidator } from '../src/validate/index.js'
 import { generateScreen } from '../src/generate/index.js'
-import { buildSystemPrompt } from '../src/generate/prompt.js'
+import { buildSystemPrompt } from '../src/adapters/react/prompt.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 let catalog, validator

@@ -1,6 +1,7 @@
 // Render the catalog as a single self-contained, browsable HTML page for human review.
 import fs from 'node:fs'
 import path from 'node:path'
+import { fontStyle } from '../fonts.js'
 
 export function writeCatalogReport(catalog, outPath) {
   fs.mkdirSync(path.dirname(outPath), { recursive: true })
@@ -16,12 +17,10 @@ export function renderCatalogReport(catalog) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono&family=Instrument+Sans:wght@500;600&family=Manrope:wght@400;600;700&display=swap">
-<script>(() => { const t = localStorage.getItem('dsgen-theme'); if (t) document.documentElement.dataset.theme = t })()</script>
+${fontStyle()}
+<script>(() => { const t = localStorage.getItem('dsnative-theme'); if (t) document.documentElement.dataset.theme = t })()</script>
 <style>
-/* dsgen / Soft Studio tokens, shared with the studio UI */
+/* dsnative / Soft Studio tokens, shared with the studio UI */
 :root {
   color-scheme: light;
   --board: #ECE8FC; --bg: #F6F4FF; --surface: #FFFFFF; --surface2: #EFEBFF;
@@ -143,7 +142,7 @@ details summary { cursor: pointer; color: var(--primary); font-size: 13px; font-
 </head>
 <body>
 <header class="top">
-  <span class="brand">dsgen</span>
+  <span class="brand">dsnative</span>
   <h1>${escapeHtml(catalog.designSystem.name)} ${escapeHtml(catalog.designSystem.version)}</h1>
   <nav class="tabs" role="tablist">
     <button role="tab" data-tab="components" aria-selected="true">Components</button>
@@ -200,8 +199,9 @@ function renderDetail(id) {
   let h = '<h2>' + esc(c.name) + '</h2>'
   h += '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><span class="badge ' + st + '">' + st + '</span>' +
     (c.allowed ? '' : '<span class="badge excluded">not used for generation</span>') +
-    '<code class="inline">import { ' + esc(c.exportName) + ' } from \\'' + esc(c.importPath) + '\\'</code></div>'
+    (c.tag ? '<code class="inline">&lt;' + esc(c.tag) + '&gt;</code>' : '<code class="inline">import { ' + esc(c.exportName) + ' } from \\'' + esc(c.importPath) + '\\'</code>') + '</div>'
   if (c.deprecatedMessage) h += '<p class="issues">Deprecated: ' + esc(c.deprecatedMessage) + '</p>'
+  if (c.undefinedAtRuntime) h += '<p class="issues">The design system\\'s script never defines &lt;' + esc(c.tag || c.id) + '&gt;: it renders as an unknown element. Rebuild the library, then re-ingest.</p>'
   if (c.description) h += '<p>' + esc(c.description) + '</p>'
   if (subs.length) h += '<p class="muted">Subcomponents: ' + subs.map(s => '<a href="#" data-go="' + esc(s.id) + '">' + esc(s.name) + '</a>').join(', ') + '</p>'
 
@@ -210,7 +210,7 @@ function renderDetail(id) {
     h += '<table><thead><tr><th style="width:24%">Prop</th><th style="width:14%">Kind</th><th>Values / type</th></tr></thead><tbody>'
     for (const p of c.props) {
       const used = c.usage?.propValues?.[p.name]
-      const policy = C.policy.escapeHatchProps.includes(p.name) ? '<span class="badge deprecated">escape hatch: banned</span>' :
+      const policy = (C.policy.escapeHatchProps || C.policy.escapeHatchAttributes || []).includes(p.name) ? '<span class="badge deprecated">escape hatch: banned</span>' :
         (C.policy.polymorphicProps || []).includes(p.name) && p.kind !== 'enum' ? '<span class="badge deprecated">open polymorphic: banned</span>' : ''
       h += '<tr><td><code>' + esc(p.name) + '</code>' + (p.required ? ' <span class="badge">required</span>' : '') +
         (p.deprecated ? ' <span class="badge deprecated">deprecated</span>' : '') + (p.responsive ? ' <span class="badge">responsive</span>' : '') +
@@ -270,11 +270,13 @@ function renderQuality() {
   const q = C.quality
   const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '–'
   const stat = (n, l) => '<div class="panel stat"><div class="n">' + n + '</div><div class="l">' + l + '</div></div>'
-  let h = '<h2>Catalog quality</h2><p class="muted">Built in ' + (q.buildMs / 1000).toFixed(1) + 's from ' + esc(C.designSystem.source) + '. Entry points: ' + C.designSystem.entryPoints.map(e => esc(e.importPath) + ' (' + e.status + ')').join(', ') + '.</p>'
+  let h = '<h2>Catalog quality</h2><p class="muted">Built in ' + (q.buildMs / 1000).toFixed(1) + 's from ' + esc(C.designSystem.source) + '. ' + (C.designSystem.entryPoints ? 'Entry points: ' + C.designSystem.entryPoints.map(e => esc(e.importPath) + ' (' + e.status + ')').join(', ') : 'Manifest: ' + esc(C.designSystem.manifest || '')) + '.</p>'
   h += '<div class="grid">' + stat(q.allowedComponents, 'components usable for generation (of ' + q.components + ' found)') + stat(q.propsTotal, 'own props on usable components') +
     stat(pct(q.propsWithDescription, q.propsTotal), 'props with a description') + stat(pct(q.allowedWithExamples, q.allowedComponents), 'usable components with examples') +
     stat(pct(q.allowedWithCleanExamples, q.allowedComponents), 'with at least one fully on-system example') + stat(q.stories + ' / ' + q.cleanStories, 'stories parsed / fully on-system') +
     stat(q.storyValueMismatchCount, 'story prop values outside the typed variants') + stat(q.tokens, 'tokens') + '</div>'
+  if (q.runtime && !q.runtime.skipped) h += '<h3>Runtime check</h3><p' + (q.runtime.undefined.length ? ' class="issues"' : ' class="muted"') + '>' + esc(C.designSystem.runtime.script) + ' defines ' + q.runtime.defined + ' of the ' + q.runtime.checked + ' elements in the manifest' + (q.runtime.undefined.length ? '. Never defined: ' + q.runtime.undefined.map(t => '<a href="#" data-go="' + esc(t) + '">&lt;' + esc(t) + '&gt;</a>').join(', ') : '.') + '</p>'
+  else if (q.runtime?.skipped) h += '<h3>Runtime check</h3><p class="muted">Skipped: ' + esc(q.runtime.skipped) + '</p>'
   h += '<h3>Components by status</h3><div class="kv">' + Object.entries(q.byStatus).map(([k, v]) => '<span>' + k + ': ' + v + '</span>').join('') + '</div>'
   h += '<h3>Props by kind</h3><div class="kv">' + Object.entries(q.propsByKind).sort((a, b) => b[1] - a[1]).map(([k, v]) => '<span>' + k + ': ' + v + '</span>').join('') + '</div>'
   h += '<h3>Tokens by category</h3><div class="kv">' + Object.entries(q.tokensByCategory).sort((a, b) => b[1] - a[1]).map(([k, v]) => '<span>' + k + ': ' + v + '</span>').join('') + '</div>'
@@ -301,7 +303,7 @@ function showTab(name) {
 document.querySelectorAll('nav.tabs button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)))
 document.getElementById('theme').addEventListener('click', () => {
   const next = getComputedStyle(document.documentElement).colorScheme === 'dark' ? 'light' : 'dark'
-  document.documentElement.dataset.theme = next; localStorage.setItem('dsgen-theme', next)
+  document.documentElement.dataset.theme = next; localStorage.setItem('dsnative-theme', next)
 })
 renderList()
 renderDetail(C.components.Button ? 'Button' : comps.find(c => c.allowed)?.id || comps[0].id)

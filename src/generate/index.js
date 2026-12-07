@@ -2,10 +2,14 @@
 // The validator decides compliance; the model never gets the last word. If the code still
 // has errors after the retry budget, the result says so and lists them.
 import Anthropic from '@anthropic-ai/sdk'
-import { buildSystemPrompt, buildUserPrompt, buildFeedbackPrompt, OUTPUT_SCHEMA } from './prompt.js'
+import { OUTPUT_SCHEMA } from './schema.js'
+import { adapterForCatalog } from '../adapters/index.js'
 import { formatViolations } from '../validate/index.js'
 
-const RETRY_WARNINGS = new Set(['react-warning', 'usually-set-prop'])
+// Warnings worth another attempt: props the examples always set, plus the adapter's render
+// warnings when it says they are the code's fault (React's own are).
+const STOPPED = 'Stopped before finishing.'
+const DEFAULT_RENDER_WARNING = { rule: 'react-warning', label: 'React reported while rendering', retry: true }
 
 export const DEFAULT_MODEL = 'claude-opus-5-5'
 
@@ -24,14 +28,14 @@ export function estimateCost(model, usage) {
 
 /** The default model call: streamed (long outputs), structured JSON, cached system prompt. */
 export function anthropicCaller({ client = new Anthropic(), maxTokens = 32000 } = {}) {
-  return async ({ model, system, messages, effort }) => {
+  return async ({ model, system, messages, effort, signal }) => {
     const stream = client.messages.stream({
       model,
       max_tokens: maxTokens,
       system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
       messages,
       output_config: { effort, format: { type: 'json_schema', schema: OUTPUT_SCHEMA } },
-    })
+    }, { signal })
     return stream.finalMessage()
   }
 }
@@ -82,9 +86,14 @@ const addUsage = (a, u) => ({
 export async function generateScreen({
   description, catalog, validator, model = DEFAULT_MODEL, effort = 'medium', lang = 'jsx',
   maxRetries = 3, callModel = anthropicCaller(), policy, system, onEvent = () => {},
-  renderCheck = null,
+  renderCheck = null, signal,
 }) {
   const t0 = Date.now()
+  // The framework's own wording for the system prompt, the request and the retry feedback.
+  const adapter = adapterForCatalog(catalog)
+  const { buildSystemPrompt, buildUserPrompt, buildFeedbackPrompt } = adapter.prompts
+  const renderWarning = adapter.renderWarning || DEFAULT_RENDER_WARNING
+  const RETRY_WARNINGS = new Set(['usually-set-prop', ...(renderWarning.retry ? [renderWarning.rule] : [])])
   system ||= buildSystemPrompt(catalog, { policy, lang })
   const messages = [{ role: 'user', content: [{ type: 'text', text: buildUserPrompt(description, { lang }) }] }]
   let usage = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
@@ -92,12 +101,14 @@ export async function generateScreen({
   let last = null
 
   for (let attempt = 1; attempt <= maxRetries + 1; attempt++) {
+    if (signal?.aborted) return finish({ error: STOPPED, stopped: true })
     onEvent({ type: 'request', attempt })
     const ta = Date.now()
     let message
     try {
-      message = await callModel({ model, system, messages, effort })
+      message = await callModel({ model, system, messages, effort, signal })
     } catch (e) {
+      if (signal?.aborted) return finish({ error: STOPPED, stopped: true })
       return finish({ error: e instanceof Anthropic.APIError ? `API error ${e.status}: ${e.message}` : e.message })
     }
     usage = addUsage(usage, message.usage || {})
@@ -111,14 +122,14 @@ export async function generateScreen({
       result = { ok: out.status === 'unsupported', errors: 0, warnings: 0, violations: [] }
     } else {
       result = validator.validate(out.code)
-      // Only compliant code is worth rendering. A crash blocks; React's console errors
-      // (bad nesting, missing keys) are warnings that still earn a retry.
+      // Only compliant code is worth rendering. A crash blocks; console errors (React's: bad
+      // nesting, missing keys) are warnings, which earn a retry when the adapter says so.
       if (result.ok && renderCheck) {
         onEvent({ type: 'render', attempt })
         render = await renderCheck(out.code)
         const extra = [
           ...render.errors.map(e => ({ rule: 'render-error', severity: 'error', message: `Rendering failed: ${e.message}`, line: null, column: null })),
-          ...render.warnings.map(w => ({ rule: 'react-warning', severity: 'warning', message: `React reported while rendering: ${cleanReactMessage(w.message)}`, line: null, column: null })),
+          ...render.warnings.map(w => ({ rule: renderWarning.rule, severity: 'warning', message: `${renderWarning.label}: ${cleanReactMessage(w.message)}`, line: null, column: null })),
         ]
         const violations = [...result.violations, ...extra]
         const errors = violations.filter(v => v.severity === 'error').length
@@ -131,9 +142,8 @@ export async function generateScreen({
     // for React warnings must never replace compliant code with something worse.
     if (!last || score(candidate) >= score(last)) last = candidate
     onEvent({ type: 'validated', attempt, ok: result.ok, errors: result.errors })
-    // Warnings worth another attempt: React's own, and props the examples always set.
-    const reactWarnings = result.violations.some(v => v.severity === 'warning' && RETRY_WARNINGS.has(v.rule))
-    if ((result.ok && !reactWarnings) || attempt > maxRetries) break
+    const retryWarnings = result.violations.some(v => v.severity === 'warning' && RETRY_WARNINGS.has(v.rule))
+    if ((result.ok && !retryWarnings) || attempt > maxRetries) break
 
     // Feed the violations back. Keep the whole assistant turn (thinking included).
     messages.push({ role: 'assistant', content: message.content })
@@ -142,7 +152,7 @@ export async function generateScreen({
   }
   return finish({})
 
-  function finish({ error }) {
+  function finish({ error, stopped }) {
     const v = last?.validation
     return {
       ok: !error && !!v?.ok,
@@ -160,6 +170,7 @@ export async function generateScreen({
       model,
       ms: Date.now() - t0,
       ...(error ? { error } : {}),
+      ...(stopped ? { stopped: true } : {}),
     }
   }
 }

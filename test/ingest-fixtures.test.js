@@ -1,6 +1,8 @@
 import { test, before } from 'node:test'
 import assert from 'node:assert/strict'
 import path from 'node:path'
+import fs from 'node:fs'
+import os from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { detectConfig } from '../src/config.js'
 import { buildCatalog } from '../src/ingest/index.js'
@@ -97,4 +99,21 @@ test('legacy: CSS tokens with theme selector', () => {
   assert.equal(t['ld-color-text'].themes.dark, '#f0f0f0')
   assert.equal(t['ld-shadow-card'].category, 'shadow')
   assert.equal(t['ld-space-2'].category, 'spacing')
+})
+
+test('a design system installed under node_modules keeps its stories, docs and tokens', async () => {
+  // The usual case for an npm user, and the one that broke: ignoring '**/node_modules/**' on
+  // whole paths skipped every file of a package that is itself installed there.
+  const project = fs.mkdtempSync(path.join(os.tmpdir(), 'dsnative-installed-'))
+  try {
+    fs.cpSync(path.join(root, 'test/fixtures/acme-ds'), path.join(project, 'node_modules/@acme/ds'), { recursive: true })
+    fs.writeFileSync(path.join(project, 'package.json'), '{"name":"app","private":true}')
+    // A React project has React and its types installed; link this repo's.
+    fs.mkdirSync(path.join(project, 'node_modules/@types'), { recursive: true })
+    for (const pkg of ['react', '@types/react']) fs.symlinkSync(path.join(root, 'node_modules', pkg), path.join(project, 'node_modules', pkg), 'dir')
+    const installed = await buildCatalog(detectConfig('@acme/ds', project).config, { projectRoot: project })
+    const counts = c => [c.quality.stories, c.quality.docSnippets, c.tokens.length, Object.keys(c.examples).length, c.quality.propsTotal]
+    assert.deepEqual(counts(installed), counts(acme))
+    assert.ok(installed.tokens.length > 0 && installed.quality.stories > 0)
+  } finally { fs.rmSync(project, { recursive: true, force: true }) }
 })

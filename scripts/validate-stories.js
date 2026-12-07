@@ -6,9 +6,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { detectConfig } from '../src/config.js'
 import { buildCatalog } from '../src/ingest/index.js'
-import { extractStories } from '../src/ingest/stories.js'
+import { extractStories } from '../src/adapters/react/ingest/stories.js'
 import { createValidator } from '../src/validate/index.js'
 import fg from 'fast-glob'
+import { workspaceDir } from '../src/names.js'
 
 const root = process.cwd()
 const target = process.argv[2] || 'vendor/primer-react/packages/react'
@@ -67,6 +68,6 @@ v.dispose()
 console.log(`On-system stories: ${rows.clean.pass}/${rows.clean.n} pass (${(100 * rows.clean.pass / rows.clean.n).toFixed(1)}%)`)
 console.log('  failures by rule:', rows.clean.fails)
 console.log(`Off-system stories: ${rows.dirty.flagged}/${rows.dirty.n} flagged (${(100 * rows.dirty.flagged / rows.dirty.n).toFixed(1)}%)`)
-const out = path.join(root, '.dsgen', 'story-validation.json')
+const out = path.join(workspaceDir(root), 'story-validation.json')
 fs.writeFileSync(out, JSON.stringify({ rows, failures, missed: rows.dirty.missed }, null, 2))
 console.log(`Details: ${path.relative(root, out)}`)

@@ -1,0 +1,13 @@
+{
+  "name": "@acme/wc",
+  "version": "1.2.0",
+  "type": "module",
+  "customElements": "custom-elements.json",
+  "types": "dist/index.d.ts",
+  "unpkg": "dist/wc.js",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/wc.js" },
+    "./tokens.css": "./tokens/tokens.css",
+    "./utilities.css": "./utilities/utilities.css"
+  }
+}

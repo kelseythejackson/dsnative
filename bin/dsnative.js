@@ -1,17 +1,19 @@
 #!/usr/bin/env node
-// dsgen CLI
-//   dsgen init <target>              write dsgen.config.json with auto-detected settings
-//   dsgen ingest [<target>]          build .dsgen/catalog.json (+ catalog.html report)
-//   dsgen validate <file...>         check generated screens against the catalog
+// dsnative CLI
+//   dsnative init <target>              write dsnative.config.json with auto-detected settings
+//   dsnative ingest [<target>]          build .dsnative/catalog.json (+ catalog.html report)
+//   dsnative validate <file...>         check generated screens against the catalog
 //                                    (--json, --no-types, --catalog=path)
-//   dsgen generate "<description>"   generate, validate and render-check a screen
+//   dsnative generate "<description>"   generate, validate and render-check a screen
 //                                    (--tsx, --name=x, --max-retries=3, --effort=medium,
 //                                     --model=id, --no-render, --json)
-//   dsgen eval <cases.json>          run an eval set (--only=id,id, --concurrency=3)
-//   dsgen run <target> "<desc>"      one command: build/refresh the catalog, generate,
+//   dsnative eval <cases.json>          run an eval set (--only=id,id, --concurrency=3)
+//   dsnative gallery <eval-folder...>   a static site of eval results: rendered screens, code,
+//                                    attempts and gaps (--to=gallery)
+//   dsnative run <target> "<desc>"      one command: build/refresh the catalog, generate,
 //                                    validate, render, then open the result in the studio
 //                                    (--no-studio to only print, --no-open, --port=4400)
-//   dsgen studio [<target>]          local web UI: generate, preview, code, issues, gaps, evals
+//   dsnative studio [<target>]          local web UI: generate, preview, code, issues, gaps, evals
 //                                    (--port=4400, --no-open)
 import fs from 'node:fs'
 import path from 'node:path'
@@ -19,36 +21,41 @@ import { detectConfig, loadConfig } from '../src/config.js'
 import { buildCatalog, writeCatalog } from '../src/ingest/index.js'
 import { writeCatalogReport } from '../src/report/catalog-report.js'
 import { createValidator, formatViolations } from '../src/validate/index.js'
+import { adapterForCatalog } from '../src/adapters/index.js'
 import { createPipeline, loadCatalog, slugify, writeResult } from '../src/pipeline.js'
-import { ensureWorkspace } from '../src/workspace.js'
+import { ensureWorkspace, sameTarget, writeDetectedConfig } from '../src/workspace.js'
+import { workspaceDir, configFile } from '../src/names.js'
 
 const args = process.argv.slice(2)
 const cmd = args[0]
 const flags = Object.fromEntries(args.filter(a => a.startsWith('--')).map(a => { const [k, v] = a.slice(2).split('='); return [k, v ?? true] }))
 const positional = args.slice(1).filter(a => !a.startsWith('--'))
 const cwd = process.cwd()
-const outDir = path.resolve(cwd, flags.out || '.dsgen')
-const configPath = path.resolve(cwd, flags.config || 'dsgen.config.json')
+const outDir = flags.out ? path.resolve(cwd, flags.out) : workspaceDir(cwd)
+const configPath = flags.config ? path.resolve(cwd, flags.config) : configFile(cwd)
 
 function getConfig(target) {
   if (target) {
-    const { config, raw, notes } = detectConfig(target, cwd)
+    const { raw, notes } = detectConfig(target, cwd)
     for (const n of notes) console.log(`  · ${n}`)
-    if (!fs.existsSync(configPath) || flags.force) {
-      const { baseDir, ...toWrite } = raw
-      fs.writeFileSync(configPath, JSON.stringify(toWrite, null, 2) + '\n')
-      console.log(`  · Wrote ${path.relative(cwd, configPath)} (edit it to adjust detection)`)
-      return config
+    const previous = fs.existsSync(configPath) ? JSON.parse(fs.readFileSync(configPath, 'utf8')) : null
+    const projectRoot = path.dirname(configPath)
+    // An existing config is kept for the same target; another target means another design
+    // system, so its settings are detected afresh (the old file is kept as .bak).
+    if (!previous || flags.force || !sameTarget(previous.target, raw.target, projectRoot)) {
+      const written = writeDetectedConfig({ configPath, detected: { raw }, previous, projectRoot })
+      console.log(`  · Wrote ${path.relative(cwd, configPath)} (edit it to adjust detection)${written.replaced ? `. It was for ${written.replaced}; the old one is in ${path.basename(configPath)}.bak` : ''}`)
+      return loadConfig(configPath)
     }
     console.log(`  · Using existing ${path.relative(cwd, configPath)} (pass --force to re-detect)`)
   }
-  if (!fs.existsSync(configPath)) throw new Error('No dsgen.config.json. Run: dsgen init <package-or-path>')
+  if (!fs.existsSync(configPath)) throw new Error('No dsnative.config.json. Run: dsnative init <package-or-path>')
   return loadConfig(configPath)
 }
 
 async function main() {
   if (cmd === 'init') {
-    if (!positional[0]) throw new Error('Usage: dsgen init <package-or-path>')
+    if (!positional[0]) throw new Error('Usage: dsnative init <package-or-path>')
     flags.force = true
     getConfig(positional[0])
     return
@@ -62,21 +69,25 @@ async function main() {
     writeCatalogReport(catalog, reportPath)
     const q = catalog.quality
     console.log(`\nCatalog: ${q.allowedComponents} usable components (${q.components} found), ${q.propsTotal} props, ${q.tokens} tokens`)
+    const missing = (q.runtime?.undefined || []).filter(t => catalog.components[t]?.allowed)
+    if (missing.length) console.log(`\nWarning: the design system's script never defines ${missing.map(t => `<${t}>`).join(', ')}. Screens using ${missing.length === 1 ? 'it' : 'them'} render unknown elements. Rebuild the library, then re-ingest.`)
     console.log(`  ${path.relative(cwd, catalogPath)}\n  ${path.relative(cwd, reportPath)}`)
     return
   }
   if (cmd === 'validate') {
-    if (!positional.length) throw new Error('Usage: dsgen validate <file...> [--json] [--no-types]')
+    if (!positional.length) throw new Error('Usage: dsnative validate <file...> [--json] [--no-types]')
     const catalogPath = path.resolve(cwd, flags.catalog || path.join(outDir, 'catalog.json'))
-    if (!fs.existsSync(catalogPath)) throw new Error(`No catalog at ${path.relative(cwd, catalogPath)}. Run: dsgen ingest <package-or-path>`)
+    if (!fs.existsSync(catalogPath)) throw new Error(`No catalog at ${path.relative(cwd, catalogPath)}. Run: dsnative ingest <package-or-path>`)
     const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'))
     const projectRoot = fs.existsSync(configPath) ? path.dirname(configPath) : cwd
-    // Policy edits in dsgen.config.json apply without re-ingesting.
+    // Policy edits in dsnative.config.json apply without re-ingesting.
     const policy = fs.existsSync(configPath) ? JSON.parse(fs.readFileSync(configPath, 'utf8')) : {}
     const validator = createValidator({ catalog, projectRoot, typecheck: !flags['no-types'], policy })
+    const adapter = adapterForCatalog(catalog)
+    const langOf = file => { const ext = path.extname(file).slice(1); return adapter.langs.includes(ext) ? ext : adapter.defaultLang }
     const results = []
     for (const file of positional) {
-      const r = validator.validate(fs.readFileSync(path.resolve(cwd, file), 'utf8'), { lang: /\.tsx?$/.test(file) ? 'tsx' : 'jsx' })
+      const r = validator.validate(fs.readFileSync(path.resolve(cwd, file), 'utf8'), { lang: langOf(file) })
       results.push({ file, ...r })
       if (!flags.json) {
         console.log(`${r.ok ? 'PASS' : 'FAIL'} ${file}  (${r.errors} errors, ${r.warnings} warnings, ${r.ms} ms)`)
@@ -90,13 +101,12 @@ async function main() {
   }
   if (cmd === 'generate') {
     const description = positional.join(' ').trim()
-    if (!description) throw new Error('Usage: dsgen generate "<screen description>" [--tsx]')
+    if (!description) throw new Error('Usage: dsnative generate "<screen description>" [--tsx]')
     const catalog = loadCatalog(path.resolve(cwd, flags.catalog || path.join(outDir, 'catalog.json')))
     const projectRoot = fs.existsSync(configPath) ? path.dirname(configPath) : cwd
     const policy = fs.existsSync(configPath) ? JSON.parse(fs.readFileSync(configPath, 'utf8')) : {}
-    const lang = flags.tsx ? 'tsx' : 'jsx'
     const pipeline = createPipeline({
-      catalog, projectRoot, policy, lang, model: flags.model, effort: flags.effort || 'medium',
+      catalog, projectRoot, policy, lang: flags.tsx ? 'tsx' : undefined, model: flags.model, effort: flags.effort || 'medium',
       maxRetries: flags['max-retries'] != null ? Number(flags['max-retries']) : 3, render: !flags['no-render'],
     })
     const log = flags.json ? () => {} : m => process.stderr.write(m)
@@ -107,16 +117,16 @@ async function main() {
         if (e.type === 'render') log(' rendering…')
       },
     })
-    pipeline.dispose()
+    await pipeline.dispose()
     const name = flags.name || slugify(description)
-    const files = writeResult(r, { dir: path.join(outDir, 'screens'), name, lang, description })
+    const files = writeResult(r, { dir: path.join(outDir, 'screens'), name, lang: pipeline.lang, description })
     if (flags.json) { console.log(JSON.stringify({ ...r, files }, null, 2)); process.exit(r.ok ? 0 : 2) }
     printResult(r, files)
     process.exit(r.ok && (!r.render || r.render.ok) ? 0 : 2)
   }
   if (cmd === 'eval') {
     const file = positional[0]
-    if (!file) throw new Error('Usage: dsgen eval <cases.json> [--only=id,id] [--concurrency=3]')
+    if (!file) throw new Error('Usage: dsnative eval <cases.json> [--only=id,id] [--concurrency=3]')
     const spec = JSON.parse(fs.readFileSync(path.resolve(cwd, file), 'utf8'))
     const only = flags.only ? new Set(String(flags.only).split(',')) : null
     const cases = spec.cases.filter(c => !only || only.has(c.id))
@@ -128,24 +138,33 @@ async function main() {
     console.log(`Running ${cases.length} cases → ${path.relative(cwd, evalDir)}`)
     const { runEval } = await import('../src/eval.js')
     const { summary } = await runEval({
-      cases, catalog, projectRoot, outDir: evalDir, policy, lang: flags.tsx ? 'tsx' : 'jsx', model: flags.model,
+      cases, catalog, projectRoot, outDir: evalDir, policy, lang: flags.tsx ? 'tsx' : undefined, model: flags.model,
       effort: flags.effort || 'medium', maxRetries: flags['max-retries'] != null ? Number(flags['max-retries']) : 3,
       concurrency: Number(flags.concurrency || 3), log: m => process.stdout.write(m),
     })
     console.log(`\n${JSON.stringify(summary, null, 2)}\nReport: ${path.relative(cwd, path.join(evalDir, 'report.md'))}`)
     return
   }
+  if (cmd === 'gallery') {
+    if (!positional.length) throw new Error('Usage: dsnative gallery <eval-folder...> [--to=gallery]')
+    const { buildGallery } = await import('../src/gallery/index.js')
+    const g = await buildGallery({ evalDirs: positional.map(p => path.resolve(cwd, p)), outDir: path.resolve(cwd, typeof flags.to === 'string' ? flags.to : 'gallery'), log: m => process.stdout.write(m) })
+    const rel = path.relative(cwd, g.outDir) || '.'
+    console.log(`\nGallery: ${path.join(rel, 'index.html')} (${g.systems.map(s => `${s.name}: ${s.cases} screens`).join(', ')})`)
+    console.log(`It is static: publish the folder to any static host, or serve it locally (npx serve ${rel}).`)
+    console.log('Opened straight from the file system, its previews stay blank: browsers keep sandboxed frames from loading local scripts.')
+    return
+  }
   if (cmd === 'run' || cmd === 'studio') {
     const target = positional[0]
     const description = cmd === 'run' ? positional.slice(1).join(' ').trim() : ''
-    if (cmd === 'run' && !description) throw new Error('Usage: dsgen run <package-or-path> "<screen description>" [--tsx]')
+    if (cmd === 'run' && !description) throw new Error('Usage: dsnative run <package-or-path> "<screen description>" [--tsx]')
     const ws = await ensureWorkspace({ target, cwd, outDir, configPath, force: !!flags.force, log: m => console.error(m) })
     console.error(`${ws.catalog.designSystem.name} ${ws.catalog.designSystem.version}: ${ws.catalog.quality.allowedComponents} components${ws.rebuilt ? ' (catalog rebuilt)' : ''}`)
     const opts = { model: flags.model, effort: flags.effort || 'medium', maxRetries: flags['max-retries'] != null ? Number(flags['max-retries']) : 3 }
     let screenPath = null
     if (cmd === 'run') {
-      const lang = flags.tsx ? 'tsx' : 'jsx'
-      const pipeline = createPipeline({ catalog: ws.catalog, projectRoot: ws.projectRoot, policy: ws.policy, lang, render: true, ...opts })
+      const pipeline = createPipeline({ catalog: ws.catalog, projectRoot: ws.projectRoot, policy: ws.policy, lang: flags.tsx ? 'tsx' : undefined, render: true, ...opts })
       const r = await pipeline.run(description, {
         onEvent: e => {
           if (e.type === 'request') process.stderr.write(`  · attempt ${e.attempt}: generating…`)
@@ -153,15 +172,15 @@ async function main() {
           if (e.type === 'validated') process.stderr.write(e.ok ? ' ok\n' : ` ${e.errors} errors\n`)
         },
       })
-      pipeline.dispose()
-      const files = writeResult(r, { dir: path.join(outDir, 'screens'), name: flags.name || `${slugify(description)}-${Date.now().toString(36)}`, lang, description })
+      await pipeline.dispose()
+      const files = writeResult(r, { dir: path.join(outDir, 'screens'), name: flags.name || `${slugify(description)}-${Date.now().toString(36)}`, lang: pipeline.lang, description })
       printResult(r, files)
       if (flags['no-studio']) process.exit(r.ok && (!r.render || r.render.ok) ? 0 : 2)
       screenPath = path.relative(outDir, files.jsonPath)
     }
     const { startStudio } = await import('../src/studio/server.js')
     const studio = await startStudio({ catalog: ws.catalog, projectRoot: ws.projectRoot, outDir, policy: ws.policy, port: Number(flags.port || 4400), ...opts, log: m => console.error(`  · ${m}`) })
-    const url = studio.url + (screenPath ? `/#screen=${encodeURIComponent(screenPath)}` : '')
+    const url = studio.openUrl + (screenPath ? `/#screen=${encodeURIComponent(screenPath)}` : '')
     console.error(`\nStudio: ${url}  (Ctrl+C to stop)`)
     if (!flags['no-open']) {
       const { spawn } = await import('node:child_process')
@@ -171,7 +190,7 @@ async function main() {
     process.on('SIGINT', () => { studio.close(); process.exit(0) })
     return
   }
-  console.log('Usage: dsgen <init|ingest|validate|generate|eval|run|studio> [target|files|description] [--config=path] [--out=dir]')
+  console.log('Usage: dsnative <init|ingest|validate|generate|eval|gallery|run|studio> [target|files|description] [--config=path] [--out=dir]')
   process.exit(cmd ? 1 : 0)
 }
 
@@ -197,4 +216,4 @@ function printResult(r, files) {
   console.log(`Result: ${path.relative(cwd, files.jsonPath)}`)
 }
 
-main().catch(e => { console.error(`dsgen: ${e.message}`); if (flags.debug) console.error(e.stack); process.exit(1) })
+main().catch(e => { console.error(`dsnative: ${e.message}`); if (flags.debug) console.error(e.stack); process.exit(1) })

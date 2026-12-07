@@ -1,21 +1,21 @@
 // Eval runner: run every case through the full pipeline and grade it.
 //   first-attempt compliance: the first answer passed the validator
 //   compliance after retries:  the final answer passed the validator
-//   renders:                   the final code mounted in jsdom without errors
+//   renders:                   the final code mounted in headless Chromium without errors
 //   gap cases:                 the expected gap is named in `gaps`, and the code is compliant
 //                              (so the missing piece was not faked with HTML or invented parts)
 import fs from 'node:fs'
 import path from 'node:path'
 import { createPipeline, writeResult } from './pipeline.js'
 
-export async function runEval({ cases, catalog, projectRoot, outDir, policy, lang = 'jsx', model, effort, maxRetries = 3, concurrency = 3, log = () => {} }) {
-  const pipeline = createPipeline({ catalog, projectRoot, policy, lang, model, effort, maxRetries })
+export async function runEval({ cases, catalog, projectRoot, outDir, policy, lang, model, effort, maxRetries = 3, concurrency = 3, log = () => {}, callModel }) {
+  const pipeline = createPipeline({ catalog, projectRoot, policy, lang, model, effort, maxRetries, callModel })
   const results = new Array(cases.length)
   const runCase = async i => {
     const c = cases[i]
     log(`  · ${c.id}: running${i === 0 ? ' (warms the prompt cache)' : ''}\n`)
     const r = await pipeline.run(c.prompt)
-    const files = writeResult(r, { dir: path.join(outDir, 'screens'), name: c.id, lang, description: c.prompt })
+    const files = writeResult(r, { dir: path.join(outDir, 'screens'), name: c.id, lang: pipeline.lang, description: c.prompt })
     const g = results[i] = grade(c, r, files)
     log(`  · ${c.id}: ${g.finalCompliant ? 'valid' : 'NOT VALID'} after ${g.attempts}, render ${g.renders ? 'ok' : 'FAILED'}${c.kind === 'gap' ? `, gap ${g.gapReported ? 'named' : 'NOT NAMED'}` : g.gaps.length ? `, ${g.gaps.length} gap(s) reported` : ''}\n`)
   }
@@ -24,7 +24,7 @@ export async function runEval({ cases, catalog, projectRoot, outDir, policy, lan
   let next = 1
   const worker = async () => { while (next < cases.length) await runCase(next++) }
   await Promise.all(Array.from({ length: Math.max(0, Math.min(concurrency, cases.length - 1)) }, worker))
-  pipeline.dispose()
+  await pipeline.dispose()
   const summary = summarize(results, model)
   fs.writeFileSync(path.join(outDir, 'results.json'), JSON.stringify({ summary, results }, null, 2))
   fs.writeFileSync(path.join(outDir, 'report.md'), renderReport(summary, results))
@@ -93,7 +93,7 @@ function renderReport(s, results) {
   lines.push(`- Compliance after retries: **${s.complianceAfterRetries.count}/${s.cases}** (${s.complianceAfterRetries.pct}%)`)
   lines.push(`- Renders without errors: **${s.renders.count}/${s.renders.of}** screens with code (${s.renders.pct}%)`)
   lines.push(`- Gap cases handled correctly: **${s.gapCases.correct}/${s.gapCases.of}** (gap named and code compliant; named at all: ${s.gapCases.reported}/${s.gapCases.of})`)
-  lines.push(`- Screens with React warnings left: ${s.screensWithReactWarnings.length ? s.screensWithReactWarnings.join(', ') : 'none'}`)
+  lines.push(`- Screens with render warnings left: ${s.screensWithReactWarnings.length ? s.screensWithReactWarnings.join(', ') : 'none'}`)
   lines.push(`- Build cases that reported gaps: ${s.buildCasesWithGapsReported.length ? s.buildCasesWithGapsReported.join(', ') : 'none'}`)
   lines.push(`- Average attempts: ${s.averageAttempts} · cost $${s.costUsd} · ${s.seconds}s of model+check time`, '')
   if (s.errors.length) lines.push('**Errors:** ' + s.errors.join('; '), '')

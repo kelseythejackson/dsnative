@@ -14,7 +14,7 @@ const IGNORED_CODES = new Set([2307, 2792, 7016])
  * under node_modules (a monorepo package, a local checkout) still resolves to its own types.
  */
 export function createTypeChecker({ projectRoot = process.cwd(), moduleMap = new Map() } = {}) {
-  const fileName = path.join(projectRoot, '__dsgen_check__.tsx')
+  const fileName = path.join(projectRoot, '__dsnative_check__.tsx')
   let text = ''
   let version = 0
   const options = {

@@ -1,4 +1,6 @@
-# dsgen
+# dsnative
+
+[![CI](https://github.com/kelseythejackson/dsnative/actions/workflows/ci.yml/badge.svg)](https://github.com/kelseythejackson/dsnative/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 A design-system-native UI generator. It builds a machine-readable catalog of a React
 design system (components, props, variants, composition rules, usage examples and
@@ -6,23 +8,42 @@ tokens), generates React screens from a description using only that catalog, che
 answer statically and by rendering it, reports what the system lacks as gaps, and shows the
 rendered screen next to its code.
 
+dsnative was called dsgen until December 2026. Workspaces made before the rename keep working:
+when a folder has no `.dsnative/` or `dsnative.config.json`, dsnative uses its `.dsgen/` and
+`dsgen.config.json`, and `DSGEN_CHROMIUM_PATH` still works in place of `DSNATIVE_CHROMIUM_PATH`.
+
 Status: **all four stages are done**: catalog, validator, generation loop with eval, and the
 preview studio.
+
+## Install
+
+In the app that uses your design system:
+
+```sh
+npm install --save-dev dsnative
+npx playwright-core install chromium-headless-shell   # once: the browser used for render checks
+npx dsnative run <design-system-package> "A billing page with past invoices"
+```
+
+dsnative reads the design system from your project's `node_modules` (or a folder path) and
+renders screens with your project's own copy of React, so a React design system needs `react`,
+`react-dom` and `@types/react` installed, as it would anyway. A web component library needs
+nothing else. Generation needs Claude API credentials: `ANTHROPIC_API_KEY`, or `ant auth login`.
 
 ## One command
 
 ```sh
 ant auth login                       # or set ANTHROPIC_API_KEY
-node bin/dsgen.js run vendor/primer-react/packages/react "A billing page with past invoices"
+node bin/dsnative.js run vendor/primer-react/packages/react "A billing page with past invoices"
 ```
 
 `run` builds or refreshes the catalog when needed (missing, built for another target, older
-than `dsgen.config.json`, or the installed version changed), generates, validates, renders,
+than `dsnative.config.json`, or the installed version changed), generates, validates, renders,
 prints the result and opens it in the studio: the live screen beside its code, with violations,
 gaps and every attempt. `--no-studio` only prints; `--tsx` writes TSX.
 
 ```sh
-npm start                            # the studio on its own: http://localhost:4400
+npm start                            # the studio on its own (opens the link with its token)
 ```
 
 In the studio you can describe new screens, edit the generated code and re-check it (validator
@@ -33,22 +54,23 @@ earlier screens and eval runs.
 
 ```sh
 npm install
+npx playwright-core install chromium-headless-shell   # once: the browser used for render checks
 npm run setup:primer      # clone Primer's source (for stories) at the installed version
-npm run ingest:primer     # writes .dsgen/catalog.json and .dsgen/catalog.html
+npm run ingest:primer     # writes .dsnative/catalog.json and .dsnative/catalog.html
 npm run verify:primer     # compare against Primer's own docs metadata
 npm run verify:stories    # run the validator over Primer's own stories
 npm test
 
-node bin/dsgen.js validate screen.jsx   # exit code 2 when there are errors
+node bin/dsnative.js validate screen.jsx   # exit code 2 when there are errors
 ```
 
 ## Point it at any design system
 
 ```sh
-node bin/dsgen.js ingest <package-name-or-path>
+node bin/dsnative.js ingest <package-name-or-path>
 ```
 
-`ingest` detects settings and writes `dsgen.config.json`, which you can edit. It works with:
+`ingest` detects settings and writes `dsnative.config.json`, which you can edit. Running it again for the same design system keeps your edits (`--force` re-detects, still keeping them); pointing it at a different one detects that one afresh and keeps the old file as `dsnative.config.json.bak`. It works with:
 
 - an installed npm package (`@acme/ds`), or a package or repo directory. A repo checkout
   without built types borrows declarations from the installed package of the same name.
@@ -58,8 +80,48 @@ node bin/dsgen.js ingest <package-name-or-path>
 - tokens as CSS custom properties, DTCG JSON or Style Dictionary JSON/JSON5, including
   themes.
 
+For a web component library, ingest also loads the library's script once in headless Chromium
+and lists any element the manifest has but the script never defines, which usually means the
+browser bundle is older than the manifest. Those elements are flagged in the catalog report,
+and the validator warns when a screen uses one.
+
 Nothing is specific to one library. `test/fixtures/` holds two small design systems
 with different conventions, and the tests run against both of them and against Primer.
+
+## Architecture
+
+dsnative is one engine with a framework adapter per kind of design system. The adapter supplies
+what depends on the framework; the core is shared.
+
+| Shared core | Framework adapter (`src/adapters/<name>/`) |
+|---|---|
+| Catalog builder: usage statistics, composition rules, example selection, tokens, quality summary (`src/ingest/index.js`) | Config detection and policy defaults; extracting components, props and examples |
+| Generation loop, retries, cost (`src/generate/`) | Validator rules and type check |
+| Headless Chromium runner (`src/render/browser.js`) | Prompt text; bundling and mounting a screen; the studio preview |
+| Studio, eval, CLI | |
+
+Catalogs and configs record their `framework`; a catalog or config without the field is React.
+
+| Adapter | Recognizes | Catalog from | Status |
+|---|---|---|---|
+| `react` | any React package (the fallback) | TypeScript declarations or react-docgen, Storybook stories, docs | catalog, validation, generation, render, studio |
+| `html` | a package with a Custom Elements Manifest (`custom-elements.json`), e.g. a Lit library | the manifest, attribute types from its `.d.ts` files, `html` code blocks in its docs, its utility-class stylesheets | catalog, validation, generation, render, studio |
+
+For web components, `ingest` reads every custom element's attributes (named types such as
+`ButtonVariant` resolved to their values), events, slots, CSS parts and custom properties;
+infers where a part belongs (`<x-tab>` inside `<x-tabs>`) from its description or name and
+checks that against the examples; marks examples that use inline styles, scripts, generic
+`<div>`/`<span>` boxes, unknown elements or non-utility classes as off-system; and records the
+script and stylesheets a page loads to use the elements. Inline SVG icons are allowed inside the
+library's elements (`inlineSvgIcons`, on by default) when drawn with plain shape elements; an
+`<svg>` outside a component, or one holding `<foreignObject>` or `<script>`, is off-system.
+
+Generated web component screens are HTML fragments (`.html`). For the render check and the
+studio preview, the library's script is bundled once with esbuild (its bare imports, such as
+`lit`, resolved from the package) together with its stylesheets, and the fragment is loaded with
+them in headless Chromium. An element that throws while rendering fails the check; console
+errors and elements the script never defines come back as warnings. Libraries that inherit the
+page's font get a plain system font, standing in for the app's own page styles.
 
 ## How extraction works
 
@@ -78,8 +140,8 @@ with different conventions, and the tests run against both of them and against P
 Needs Claude API credentials: `ant auth login` (or `ANTHROPIC_API_KEY`).
 
 ```sh
-node bin/dsgen.js generate "A repository settings page with a danger zone"   # add --tsx for TSX
-node bin/dsgen.js eval evals/primer.json                                     # 18 cases, full report
+node bin/dsnative.js generate "A repository settings page with a danger zone"   # add --tsx for TSX
+node bin/dsnative.js eval evals/primer.json                                     # 18 cases, full report
 ```
 
 1. The system prompt is built from the catalog: every usable component with its props,
@@ -92,14 +154,43 @@ node bin/dsgen.js eval evals/primer.json                                     # 1
    replaces compliant code with worse code. If it still fails, the code is returned with its
    violations listed, never silently.
 4. The final code is bundled with esbuild, wrapped in the system's providers, and mounted in
-   jsdom; uncaught errors, React console errors and empty renders are reported.
+   headless Chromium; uncaught errors, React console errors, empty renders and renders that
+   don't finish within 10 seconds are reported.
 
-Results go to `.dsgen/screens/` (code + JSON). `dsgen eval` writes `report.md` and
-`results.json` under `.dsgen/eval/<time>/`.
+For a web component library the prompt lists elements with their attributes, slots and
+placement rules, the allowed native elements, and the utility classes folded into families
+(`mn-gap--{0|1|2|3|4|6|8}*`, about 19k tokens for Minnow's 53 elements and 472 classes).
+`evals/minnow.json` holds 17 cases for Minnow: 12 it can build and 5 that need a component on its
+backlog (date picker, toast, avatar, pagination, drawer).
+
+Results go to `.dsnative/screens/` (code + JSON). `dsnative eval` writes `report.md` and
+`results.json` under `.dsnative/eval/<time>/`.
+
+## Gallery
+
+```sh
+node bin/dsnative.js gallery .dsnative/eval/<time> ../other-workspace/.dsnative/eval/<time> --to=gallery
+```
+
+Turns eval runs into a static site: for each design system, its headline numbers, and for each
+case the request, the screen rendered live, the code, every attempt with the validator's
+messages, and the gaps the model reported. Each eval folder's catalog and project root are
+found from the folder, so runs from different workspaces (a React library and a web component
+library, say) go in one site. The design system is bundled once per system, as a classic
+script (one minified bundle with every screen for React; the library's runtime for web
+components), so 35 screens across Primer and Minnow come to about 2 MB. Screens run in frames
+with `sandbox="allow-scripts"` and a policy that blocks network calls and form posts. Publish
+the folder to any static host, or serve it locally (`npx serve gallery`); opened straight from
+the file system, the previews stay blank, since browsers keep sandboxed frames from loading
+local scripts.
+
+`sh scripts/publish-gallery.sh <eval-folder>...` builds it into a local `gh-pages` branch (through
+a worktree under `.dsnative/`, so your checkout is untouched) and commits it; push the branch and
+point GitHub Pages at it.
 
 ## Validation
 
-`dsgen validate <file...>` (or `createValidator` from `src/validate/index.js`) checks a
+`dsnative validate <file...>` (or `createValidator` from `src/validate/index.js`) checks a
 generated module in two layers. Errors block; warnings and infos do not.
 
 **Static rules** read only the catalog:
@@ -134,9 +225,64 @@ inside data passed to a typed prop (for example a `field` in a data table's `col
 only TypeScript knows the allowed values and it widens right and wrong values alike. TSX output
 has neither gap.
 
-## Policy defaults (`dsgen.config.json`)
+### Web components (HTML)
 
-Every key is optional; edits apply to `dsgen validate` without re-ingesting.
+For an `html` catalog, `dsnative validate screen.html` checks an HTML fragment with parse5, so
+every violation has a line and column:
+
+| Rule | Catches |
+|---|---|
+| `unknown-element`, `disallowed-component` | custom elements the catalog doesn't have (with the closest names, or report a gap) and deprecated ones |
+| `undefined-element` (warning) | an element in the manifest that the library's script never defines, found at ingest (a stale build) |
+| `raw-html`, `disallowed-element`, `not-a-fragment` | native elements outside `allowedHtmlElements` (content, structure, tables, media, links, `span` and `form` by default; never `div`; `<button>` hints at the library's button); `<script>`, `<style>`, `<iframe>`…; whole documents |
+| `unknown-attribute`, `invalid-attribute-value` | attributes the element doesn't declare (global, `aria-*` and `data-*` are fine; a property without an attribute is called out), enum and number values, and `disabled="false"`, which turns a boolean attribute on |
+| `escape-hatch-attribute`, `inline-event-handler`, `unknown-class` | `style`, `onclick`, classes that aren't the library's utilities |
+| `composition`, `unknown-slot`, `missing-slot` | parts outside their element; `slot="x"` where the parent has no slot x; a part the examples always put in one slot (`<x-tab slot="tab">`) |
+| `ignored-content` | text or unslotted children inside an element with named slots only, which never show (sample text inside a textarea element whose value is an attribute) |
+| `html-syntax`, `unclosed-element` | self-closed custom elements (`<x-icon />` swallows what follows), duplicate attributes, stray end tags |
+| `inline-svg` | an `<svg>` outside a library element, or non-drawing elements inside one |
+| `duplicate-id`, `missing-id-reference` (warning) | ids, and `for`/`aria-describedby`/`form`… pointing at ids not in the screen |
+| `usually-set-prop` (warning / info), `no-components` | as for React |
+
+Run over Minnow's own docs, it passes 262 of the 264 examples ingest marks on-system (the two
+are whole-page snippets with `<html>`) and fails all 511 off-system ones.
+
+## Security model
+
+Generated code is untrusted: it comes from a model, and the studio lets you edit it. dsnative
+treats it that way.
+
+- **Rendering happens in a browser, not in Node.** Render checks mount the screen in headless
+  Chromium (via `playwright-core`), so screen code cannot reach the file system, environment
+  variables (your API key) or child processes. Every network request from the page is refused,
+  and a render that doesn't finish in time is stopped. Set `DSNATIVE_CHROMIUM_PATH` to use a
+  different Chromium or Chrome binary.
+- **Only catalog imports are bundled.** The bundler refuses any import the validator would
+  refuse (relative and absolute paths, Node built-ins, other packages), even for code that
+  failed validation.
+- **The studio only answers itself.** It listens on `127.0.0.1` and refuses requests whose
+  `Host` isn't the loopback address (stopping DNS rebinding), whose `Origin` is another site,
+  that a browser marks cross-site, or that POST anything but JSON. A website open in the same
+  browser therefore can't drive the studio.
+- **The studio's API needs a token.** Each start makes a random token, which only the link the
+  CLI prints (and opens) contains. The page keeps it for that tab, takes it out of the address
+  bar and sends it in a custom header with every API call. Anything that reaches the port
+  without it gets 401: another local program, or a browser that sends none of the headers
+  above. Preview addresses are keyed with the same token, so they can't be guessed from code.
+- **Closing the tab stops a generation.** When the browser disconnects, the model call in
+  flight is aborted and no retry follows, so nothing more is paid for.
+- **Previews are sandboxed.** The preview frame has `sandbox="allow-scripts"` (an opaque
+  origin) and a policy that blocks fetch, XHR and WebSockets, so a screen can't call the
+  studio's API.
+
+What leaves your machine: generation sends the catalog-based system prompt and your screen
+description to the Claude API with your own credentials. Validation and rendering make no
+network calls. The studio, the catalog report and the gallery embed their fonts (from the
+Fontsource packages, SIL Open Font License), so opening them sends nothing anywhere.
+
+## Policy defaults (`dsnative.config.json`)
+
+Every key is optional; edits apply to `dsnative validate` without re-ingesting.
 
 | Key | Default | Effect |
 |---|---|---|
@@ -150,3 +296,17 @@ Every key is optional; edits apply to `dsgen validate` without re-ingesting.
 | `allowStoryPropsOnOpenTypes` | `true` | on components whose types accept any prop (Primer's `Stack.Item`), props the library's stories use are allowed (`grow`); CSS-like names (`marginTop`) are not |
 | `propOverrides` | `{}` | extra props per component id, e.g. `{ "Stack.Item": ["grow"] }`; also silences type errors about them |
 | `includeExperimental` / `includeDeprecated` | `true` / `false` | |
+
+## Releasing
+
+The package holds only `bin/`, `src/`, the README and the license (`files` in package.json);
+React and Primer are dev dependencies used by the tests and the Primer scripts.
+
+```sh
+npm test
+npm pack --dry-run          # check the file list
+npm publish                 # the first release goes out as 0.1.0
+npm version patch           # later releases: bumps the version, commits and tags it
+npm publish
+```
+

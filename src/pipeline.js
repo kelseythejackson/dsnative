@@ -4,29 +4,34 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createValidator } from './validate/index.js'
 import { generateScreen, anthropicCaller } from './generate/index.js'
-import { buildSystemPrompt } from './generate/prompt.js'
-import { renderHeadless } from './render/headless.js'
+import { renderHeadless, closeBrowser } from './render/headless.js'
+import { adapterForCatalog } from './adapters/index.js'
 
 export function loadCatalog(catalogPath) {
-  if (!fs.existsSync(catalogPath)) throw new Error(`No catalog at ${catalogPath}. Run: dsgen ingest <package-or-path>`)
+  if (!fs.existsSync(catalogPath)) throw new Error(`No catalog at ${catalogPath}. Run: dsnative ingest <package-or-path>`)
   return JSON.parse(fs.readFileSync(catalogPath, 'utf8'))
 }
 
-export function createPipeline({ catalog, projectRoot, policy, lang = 'jsx', model, effort, maxRetries, render = true, callModel }) {
+export function createPipeline({ catalog, projectRoot, policy, lang, model, effort, maxRetries, render = true, callModel }) {
+  const adapter = adapterForCatalog(catalog)
+  lang ||= adapter.defaultLang
+  if (!adapter.langs.includes(lang)) throw new Error(`${adapter.label} screens are written as ${adapter.langs.join(' or ')}, not ${lang}.`)
   const validator = createValidator({ catalog, projectRoot, policy, lang })
-  const system = buildSystemPrompt(catalog, { policy, lang })
+  const system = adapter.prompts.buildSystemPrompt(catalog, { policy, lang })
   const caller = callModel || anthropicCaller()
   return {
     system,
-    async run(description, { onEvent } = {}) {
+    lang,
+    async run(description, { onEvent, signal } = {}) {
       const renderCheck = render ? code => renderHeadless(code, { catalog, projectRoot, lang, providers: policy?.previewProviders }) : null
-      const gen = await generateScreen({ description, catalog, validator, model, effort, lang, maxRetries, callModel: caller, policy, system, onEvent, renderCheck })
+      const gen = await generateScreen({ description, catalog, validator, model, effort, lang, maxRetries, callModel: caller, policy, system, onEvent, renderCheck, signal })
       // Code that never passed the validator was not rendered inside the loop; render it once
       // so the result still says whether it runs.
-      if (render && gen.code.trim() && !gen.render) gen.render = await renderCheck(gen.code)
+      if (render && !gen.stopped && gen.code.trim() && !gen.render) gen.render = await renderCheck(gen.code)
       return gen
     },
-    dispose() { validator.dispose() },
+    /** Frees the type checker and closes the headless browser. */
+    async dispose() { validator.dispose(); await closeBrowser() },
   }
 }
 
@@ -39,6 +44,6 @@ export function writeResult(result, { dir, name, lang = 'jsx', description }) {
   const codePath = path.join(dir, `${name}.${lang}`)
   if (result.code) fs.writeFileSync(codePath, result.code.endsWith('\n') ? result.code : result.code + '\n')
   const jsonPath = path.join(dir, `${name}.json`)
-  fs.writeFileSync(jsonPath, JSON.stringify({ description, ...result }, null, 2))
+  fs.writeFileSync(jsonPath, JSON.stringify({ description, lang, ...result }, null, 2))
   return { codePath: result.code ? codePath : null, jsonPath }
 }
