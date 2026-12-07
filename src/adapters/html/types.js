@@ -69,11 +69,17 @@ export function attributeType(text, aliases) {
   const unresolved = []
   for (const part of splitUnion(type)) {
     if (/^(undefined|null|void)$/.test(part)) continue
+    if (/^`.*\$\{.*`$/.test(part)) { open.add('other'); continue } // a template literal type: `${number}px`
     const quoted = part.match(/^(['"`])(.*)\1$/)
     if (quoted) { literals.push(quoted[2]); continue }
     if (/^-?\d+(\.\d+)?$/.test(part)) { literals.push(Number(part)); continue }
     if (part === 'boolean' || part === 'true' || part === 'false') { booleans = true; continue }
     if (part === 'string' || part === 'number') { open.add(part); continue }
+    // Types that allow anything, and generic or template-literal types this reader does not
+    // evaluate (MaybeResponsive<…>, `${number}px`): open strings, nothing to report.
+    // Arrays and functions (properties more than attributes), and unions the manifest's
+    // generator truncated ("... 188 more ..."), are open too.
+    if (/^(any|unknown|object)$/.test(part) || /[<`]/.test(part) || /\[\]$|=>|^\.\.\. \d+ more \.\.\.$/.test(part)) { open.add('other'); continue }
     const alias = aliases.get(part)
     if (alias) {
       literals.push(...alias.literals)

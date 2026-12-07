@@ -83,7 +83,13 @@ node bin/dsnative.js ingest <package-name-or-path>
 For a web component library, ingest also loads the library's script once in headless Chromium
 and lists any element the manifest has but the script never defines, which usually means the
 browser bundle is older than the manifest. Those elements are flagged in the catalog report,
-and the validator warns when a screen uses one.
+and the validator warns when a screen uses one. If the package doesn't ship that script (Shopify
+Polaris loads its elements from Shopify's CDN), save it locally and name it in
+`dsnative.config.json` as `"script": "vendor/polaris.js"`.
+
+When a library has no examples to learn from, a part's parent comes from its description
+("Use only as a child of `s-select`", "a child of table body"). A parent guessed from the
+name alone (`s-button` → `s-button-group`) stays a suggestion until examples confirm it.
 
 Nothing is specific to one library. `test/fixtures/` holds two small design systems
 with different conventions, and the tests run against both of them and against Primer.

@@ -4,12 +4,14 @@
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import path from 'node:path'
+import fs from 'node:fs'
+import os from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { detectConfig } from '../src/config.js'
 import { buildCatalog } from '../src/ingest/index.js'
 import { createValidator } from '../src/validate/index.js'
 import { attributeType } from '../src/adapters/html/types.js'
-import { inferParent } from '../src/adapters/html/manifest.js'
+import { inferParent, readManifest } from '../src/adapters/html/manifest.js'
 import { utilityClasses } from '../src/adapters/html/catalog.js'
 import { analyzeHtml } from '../src/adapters/html/examples.js'
 import { checkRuntime } from '../src/adapters/html/runtime.js'
@@ -87,6 +89,26 @@ test('html: attributeType handles unions, literals and unknown names', () => {
   assert.deepEqual(attributeType("'x' | string", aliases), { kind: 'string', type: "'x' | string", values: ['x'] })
   assert.deepEqual(attributeType('Nope', aliases).unresolved, ['Nope'])
   assert.equal(attributeType(undefined, aliases).kind, 'string')
+  // Open types this reader doesn't evaluate are free text, not "not found".
+  for (const t of ['any', 'MaybeResponsive<V>', '`${number}px`', 'string[]', '() => void', "'a' | ... 188 more ... | 'z'"]) {
+    const r = attributeType(t, aliases)
+    assert.equal(r.kind, 'string', t)
+    assert.equal(r.unresolved, undefined, t)
+  }
+})
+
+test('html: placement written in prose names the parent, by tag or in words', () => {
+  // As Polaris describes its parts.
+  const tags = new Set(['s-select', 's-option', 's-table', 's-table-body', 's-table-row', 's-table-cell', 's-table-header', 's-table-header-row', 's-ordered-list', 's-unordered-list', 's-list-item', 's-grid', 's-grid-item', 's-button', 's-button-group'])
+  const parent = (tag, text) => inferParent(tag, text, tags)
+  assert.deepEqual(parent('s-option', 'Represents a single option. Use only as a child of `s-select` components.'), { parent: 's-select', evidence: 'description' })
+  assert.equal(parent('s-table-cell', 'A single data cell within a table row. Use table cell as a child of table row.').parent, 's-table-row')
+  assert.equal(parent('s-table-header-row', 'The header row of a table. Use table header row as the first child of table (before table body).').parent, 's-table')
+  assert.equal(parent('s-grid-item', 'A single cell within a grid layout.').parent, 's-grid')
+  // Two possible parents: none is required.
+  assert.equal(parent('s-list-item', 'A single entry within an ordered list or unordered list.'), null)
+  // Nothing in the text: the name is only a guess.
+  assert.deepEqual(parent('s-button', 'Configure the following properties on the button component.'), { parent: 's-button-group', evidence: 'naming' })
 })
 
 test('html: parents come from descriptions or names, and examples confirm them', () => {
@@ -199,4 +221,30 @@ test('html: ingest loads the library\'s script and lists the manifest elements i
   const none = structuredClone(cat)
   none.designSystem.runtime = { script: 'test/fixtures/wc-ds/dist/missing.js', styles: [] }
   assert.match((await checkRuntime(none, root)).skipped, /script is missing/)
+})
+
+test('html: a manifest that lists methods as attributes, or an attribute twice', () => {
+  // As Polaris's does: s-modal's showoverlay is a method; s-text-field lists value twice.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsnative-cem-'))
+  const file = path.join(dir, 'custom-elements.json')
+  fs.writeFileSync(file, JSON.stringify({ schemaVersion: '2.1.0', modules: [{ path: 'x.js', declarations: [{ kind: 'class', customElement: true, tagName: 's-modal', name: 'Modal', attributes: [
+    { name: 'heading', type: { text: 'string' } },
+    { name: 'showoverlay', type: { text: '() => void' } },
+    { name: 'heading', type: { text: 'number' } },
+  ] }] }] }))
+  try {
+    const { components, diagnostics } = readManifest(file, new Map())
+    assert.deepEqual(components[0].props.map(p => [p.name, p.kind]), [['heading', 'string']])
+    assert.deepEqual(diagnostics, [])
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('html: the config can name the script that defines the elements', async () => {
+  // A library whose script lives on its vendor's CDN, saved next to the project.
+  const named = await buildCatalog({ ...detected.config, script: 'test/fixtures/wc-ds/dist/wc.js' }, { projectRoot: root })
+  assert.equal(named.designSystem.runtime.script, 'test/fixtures/wc-ds/dist/wc.js')
+  assert.equal(named.quality.runtime.defined, 4)
+  const missing = await buildCatalog({ ...detected.config, script: 'vendor/not-downloaded.js' }, { projectRoot: root })
+  assert.equal(missing.designSystem.runtime.script, 'vendor/not-downloaded.js')
+  assert.match(missing.quality.runtime.skipped, /script is missing: vendor\/not-downloaded\.js/)
 })

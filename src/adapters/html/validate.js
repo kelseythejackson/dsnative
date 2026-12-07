@@ -166,7 +166,7 @@ export function createHtmlValidator({ catalog, policy: override } = {}) {
       if (r?.requiresAncestor) {
         if (!componentAncestors.has(r.requiresAncestor)) {
           const proven = r.evidence === 'stories'
-          add({ rule: 'composition', severity: proven ? 'error' : 'warning', message: `<${tag}> must be inside <${r.requiresAncestor}>.`, hint: proven ? `Every one of the ${r.observed} examples puts it there.` : r.evidence === 'naming' ? 'Its name says it is a part of that element.' : undefined }, at)
+          add({ rule: 'composition', severity: proven ? 'error' : 'warning', message: `<${tag}> must be inside <${r.requiresAncestor}>.`, hint: proven ? `Every one of the ${r.observed} examples puts it there.` : r.evidence === 'naming' ? 'Its name says it is a part of that element.' : r.evidence === 'description' ? 'The library\'s description of it says so.' : undefined }, at)
         }
       } else if (comp.parentId && comp.usage) {
         // A part that belongs to several elements (an option in a select, listbox or combobox):

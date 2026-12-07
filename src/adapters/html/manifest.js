@@ -30,11 +30,53 @@ export function inferParent(tag, description, tags) {
     mention(/\b(?:Place|Put|Use|Nest) (?:it|this|them)\b[^.]*?\b(?:in|inside|within) (?:an?|the|its) `?<([a-z][\w-]*-[\w-]*)>`?/i) ||
     mention(/\bchild of (?:an?|the) `?<([a-z][\w-]*-[\w-]*)>`?/i)
   if (fromText) return { parent: fromText, evidence: 'description' }
+  const placed = placementInText(text, tag, tags)
+  if (placed) return { parent: placed, evidence: 'description' }
   const cut = PART_SUFFIX.test(tag) ? tag.replace(PART_SUFFIX, '') : null
   for (const candidate of [`${tag}s`, `${tag}-group`, `${tag}-list`, cut].filter(Boolean)) {
     if (candidate !== tag && candidate.includes('-') && tags.has(candidate)) return { parent: candidate, evidence: 'naming' }
   }
   return null
+}
+
+// Placement written in prose, the way libraries such as Polaris describe their parts: "Use only
+// as a child of `s-select` components", "Use table row as a child of table body", "a single
+// cell within a grid layout". The parent is named by its tag or by its name in words (the tag
+// without the library's prefix: s-table-body -> "table body"); the longest name wins, and a
+// sentence that names two possible parents ("an ordered list or unordered list") names none.
+const PLACEMENT = /\b(?:(?:first |direct )?child(?:ren)? of|within|inside|part of)\s+/gi
+const SKIP_WORDS = new Set(['a', 'an', 'the', 'its', 'any', 'one'])
+function placementInText(text, tag, tags) {
+  const prefix = commonPrefix([...tags])
+  const byWords = new Map([...tags].filter(t => t !== tag).map(t => [t.slice(prefix.length).split('-').join(' '), t]))
+  const named = words => {
+    for (let n = Math.min(4, words.length); n > 0; n--) {
+      const phrase = words.slice(0, n).join(' ')
+      if (tags.has(phrase) && phrase !== tag) return { tag: phrase, used: n }
+      if (byWords.has(phrase)) return { tag: byWords.get(phrase), used: n }
+    }
+    return null
+  }
+  for (const m of text.matchAll(PLACEMENT)) {
+    const clause = text.slice(m.index + m[0].length).split(/[.;:()]/)[0]
+    const words = clause.toLowerCase().replace(/[`<>]/g, '').split(/[\s,]+/).filter(Boolean)
+    while (words.length && SKIP_WORDS.has(words[0])) words.shift()
+    const hit = named(words)
+    if (!hit) continue
+    // "an ordered list or unordered list": two possible parents, so no single one.
+    const rest = words.slice(hit.used)
+    if (rest[0] === 'or' || rest[1] === 'or') {
+      const alt = rest.slice(rest.indexOf('or') + 1)
+      while (alt.length && SKIP_WORDS.has(alt[0])) alt.shift()
+      if (named(alt)) return null
+    }
+    return hit.tag
+  }
+  return null
+}
+const commonPrefix = tags => {
+  const firsts = new Set(tags.map(t => t.split('-')[0]))
+  return firsts.size === 1 ? `${[...firsts][0]}-` : ''
 }
 
 export function readManifest(manifestPath, aliases) {
@@ -45,7 +87,10 @@ export function readManifest(manifestPath, aliases) {
   const diagnostics = []
   const components = []
   for (const d of elements) {
-    const attributes = d.attributes || []
+    // An attribute listed twice keeps its first entry; one typed as a function is a method the
+    // generator listed by mistake (s-modal's showoverlay): it cannot be set from HTML.
+    const seen = new Set()
+    const attributes = (d.attributes || []).filter(a => a.name && !/=>/.test(a.type?.text || '') && !seen.has(a.name) && seen.add(a.name))
     const props = attributes.map(a => {
       const t = attributeType(a.type?.text, aliases)
       if (t.unresolved) diagnostics.push(`<${d.tagName}> ${a.name}: type ${t.unresolved.join(', ')} not found in the declarations`)

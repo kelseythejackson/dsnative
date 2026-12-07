@@ -122,7 +122,10 @@ export async function buildCatalog(config, { projectRoot = config.baseDir, log =
     // Composition: subcomponents should sit inside their parent.
     if (c.parentId) {
       const ctx = u.contextual || 0
-      if (ctx === 0) c.rules = { requiresAncestor: c.parentId, evidence: 'naming' }
+      // A web component's parent guessed from its name alone (x-button -> x-button-group) is
+      // only a suggestion until examples confirm it: groups are often optional.
+      if (ctx === 0 && c.parentEvidence === 'naming') c.rules = { requiresAncestor: null, evidence: 'naming', note: `Its name suggests <${c.parentId}>, but no example confirms it` }
+      else if (ctx === 0) c.rules = { requiresAncestor: c.parentId, evidence: c.parentEvidence || 'naming' }
       else if (u.ancestorsOk === ctx) c.rules = { requiresAncestor: c.parentId, evidence: 'stories', observed: ctx }
       else if (ctx >= 20 && u.ancestorsOk / ctx >= 0.95) c.rules = { requiresAncestor: c.parentId, evidence: 'stories-mostly', observed: ctx, insideParent: u.ancestorsOk, counterexamples: [...new Set(u.counterexamples)].slice(0, 3) }
       else c.rules = { requiresAncestor: null, evidence: 'stories', observed: ctx, insideParent: u.ancestorsOk, counterexamples: [...new Set(u.counterexamples)].slice(0, 3), note: `Used outside ${c.parentId} in ${ctx - u.ancestorsOk} of ${ctx} uses` }

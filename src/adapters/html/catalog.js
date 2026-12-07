@@ -29,12 +29,14 @@ function tagPrefix(tags) {
 }
 
 // What a page loads to use the elements: the package's browser bundle and its stylesheets.
-function runtimeAssets(pkgDir, pkg, projectRoot, cssFiles) {
+// `script` in the config names the file instead, for a library whose elements are defined by a
+// script it doesn't ship in the package (one loaded from the vendor's CDN, saved locally).
+function runtimeAssets(pkgDir, pkg, projectRoot, cssFiles, configured) {
   const rel = f => path.relative(projectRoot, f)
   const candidates = [pkg.unpkg, pkg.jsdelivr, pkg.browser, pkg.module, pkg.exports?.['.']?.default, pkg.main].filter(v => typeof v === 'string')
-  const script = candidates.map(c => path.join(pkgDir, c)).find(f => fs.existsSync(f))
+  const script = configured || candidates.map(c => path.join(pkgDir, c)).find(f => fs.existsSync(f))
   let module = false
-  if (script) {
+  if (script && fs.existsSync(script)) {
     const text = fs.readFileSync(script, 'utf8')
     module = /(^|[;\s}])(export\s*[{*]|export\s+(default|const|class|function)|import\s*[{*"'])/m.test(text.slice(-4000)) || /^\s*import\s/m.test(text.slice(0, 4000))
   }
@@ -88,7 +90,7 @@ export async function extractHtmlCatalog(config, { projectRoot = config.baseDir,
       propSource: 'custom-elements-manifest',
       manifest: path.relative(projectRoot, manifestPath),
       tagPrefix: prefix,
-      runtime: runtimeAssets(pkgDir, pkg, projectRoot, [...tokenFiles, ...utilityFiles]),
+      runtime: runtimeAssets(pkgDir, pkg, projectRoot, [...tokenFiles, ...utilityFiles], config.script && abs(config.script)),
     },
     policy,
     components,

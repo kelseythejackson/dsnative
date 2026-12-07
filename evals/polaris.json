@@ -1,0 +1,23 @@
+{
+  "designSystem": "polaris",
+  "note": "Shopify Polaris web components (@shopify/polaris-types), a library dsnative's author didn't write and that ships no docs examples. 12 Shopify admin screens its elements can build, and 5 that need something it lacks (tabs, an accordion, a toast, a chart, a rich text editor). A gap case passes only if the gap is named in the gaps list (matched case-insensitively against `expectGap`) and the markup is still compliant.",
+  "cases": [
+    { "id": "product-details", "kind": "build", "prompt": "A product edit page titled 'Organic cotton tee' with a Save primary action: a section with title and description fields, a section with price and compare-at price money fields, and an aside with a status select (Active, Draft) and a vendor field." },
+    { "id": "orders-list", "kind": "build", "prompt": "An orders page: a table of five orders with order number, date, customer, total and a payment status badge (Paid, Pending, Refunded), a search field above the table, and previous and next pagination." },
+    { "id": "empty-products", "kind": "build", "prompt": "An empty state for a store with no products yet: a heading, one sentence on why to add products, a primary Add product button and a secondary Import button." },
+    { "id": "shipping-settings", "kind": "build", "prompt": "Shipping settings: a section with a choice list for the shipping speed (Standard, Express, Overnight), a switch for free shipping over a threshold, a money field for that threshold, and a Save button." },
+    { "id": "inventory-warning", "kind": "build", "prompt": "A product page header with a warning banner saying three variants are low in stock, with a View inventory button in the banner, above a section listing those three variants with their remaining quantity." },
+    { "id": "customer-profile", "kind": "build", "prompt": "A customer profile: their avatar and name, email and phone, a badge for 'Returning customer', and a section of their last three orders as a simple list with totals." },
+    { "id": "discount-form", "kind": "build", "prompt": "Create a discount code: a code text field with a Generate button beside it, a percentage number field, a date field for the start date, a checkbox to limit it to one use per customer, and Save and Cancel buttons." },
+    { "id": "delete-product", "kind": "build", "prompt": "A Delete product button that opens a confirmation modal explaining that the product and its variants will be removed, with Cancel and a critical Delete button." },
+    { "id": "app-settings-grid", "kind": "build", "prompt": "An app settings overview: a grid of four cards (Notifications, Billing, Integrations, Permissions), each with a heading, a one-line description and a Manage link, two per row on wide screens and stacked on narrow ones." },
+    { "id": "bulk-upload", "kind": "build", "prompt": "Bulk product upload: a drop zone that accepts CSV files, a short paragraph on the expected columns, a progress bar showing the upload at 40%, and a Cancel upload button." },
+    { "id": "store-color", "kind": "build", "prompt": "Store branding: a color picker for the accent color with a color field showing its hex value, a thumbnail of the current logo, and a Save button." },
+    { "id": "order-actions-menu", "kind": "build", "prompt": "An order page header with a More actions button that opens a menu with Duplicate, Print packing slip and Archive, plus a tooltip on a help icon explaining fulfillment status." },
+    { "id": "gap-tabs", "kind": "gap", "expectGap": ["tab"], "prompt": "Customer settings split into tabs: Details, Addresses and Marketing, where only the selected tab's content is shown and the user switches between them." },
+    { "id": "gap-accordion", "kind": "gap", "expectGap": ["accordion", "collaps", "expand", "disclosure"], "prompt": "A help page with five shipping questions that each expand and collapse to show their answers." },
+    { "id": "gap-toast", "kind": "gap", "expectGap": ["toast"], "prompt": "After saving a product, a toast notification saying 'Product saved' that appears at the bottom of the screen and disappears after a few seconds." },
+    { "id": "gap-chart", "kind": "gap", "expectGap": ["chart", "graph"], "prompt": "A sales overview with a line chart of daily sales for the last 30 days and the total for the period." },
+    { "id": "gap-rich-text", "kind": "gap", "expectGap": ["rich text", "editor", "formatting"], "prompt": "A product description field with a rich text editor toolbar for bold, italic, bulleted lists and links." }
+  ]
+}
