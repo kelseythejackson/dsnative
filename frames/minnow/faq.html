@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="faq"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>FAQ</title>
+<link rel="stylesheet" href="../../assets/minnow/styles.css">
+<script>
+window.__dsgen = { errors: [] }
+addEventListener('error', e => window.__dsgen.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsgen-frame', height: h, errors: window.__dsgen.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script></head>
+<body><section class="mn-stack mn-gap--4 mn-max-width--measure"><h2 class="mn-type--headline-md">Billing and account FAQ</h2><p class="mn-type--body-md mn-fg--subtle">Find quick answers to the most common questions about payments, invoices, and managing your account.</p><minnow-accordion heading-level="3" exclusive><minnow-accordion-item open><span slot="summary">When will I be charged?</span><p>Your card is charged on the same day each month, starting from the date you subscribed. You'll get an email receipt every time.</p></minnow-accordion-item><minnow-accordion-item><span slot="summary">How do I update my payment method?</span><p>Go to Settings, then Billing, and choose Edit next to your current card. The new card is used from your next payment.</p></minnow-accordion-item><minnow-accordion-item><span slot="summary">Where can I find my invoices?</span><p>All past invoices are listed under Settings, Billing, Invoice history. You can download each one as a PDF.</p></minnow-accordion-item><minnow-accordion-item><span slot="summary">How do I change the email address on my account?</span><p>Open Settings, then Account, and enter your new address. We'll send a confirmation link to it before the change takes effect.</p></minnow-accordion-item><minnow-accordion-item><span slot="summary">Can I cancel or delete my account?</span><p>Yes. You can cancel your subscription at any time from Settings, Billing. To delete your account and all its data, go to Settings, Account, Delete account. Deletion can't be undone.</p></minnow-accordion-item></minnow-accordion></section>
+<script src="../../assets/minnow/screens.js"></script>
+</body></html>

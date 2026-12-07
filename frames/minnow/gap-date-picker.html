@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="gap-date-picker"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Date picker</title>
+<link rel="stylesheet" href="../../assets/minnow/styles.css">
+<script>
+window.__dsgen = { errors: [] }
+addEventListener('error', e => window.__dsgen.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsgen-frame', height: h, errors: window.__dsgen.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script></head>
+<body><form class="mn-stack mn-gap--4 mn-max-width--md" aria-labelledby="hotel-search-title"><h2 id="hotel-search-title" class="mn-type--headline-sm">Find a hotel</h2><minnow-input name="destination" label="Destination" placeholder="City or hotel name" required></minnow-input><section class="mn-grid mn-grid--cols-1 mn-grid--cols-2@md mn-gap--4"><minnow-input name="check-in" label="Check-in date" placeholder="YYYY-MM-DD" pattern="\d{4}-\d{2}-\d{2}" hint="Format: YYYY-MM-DD" required></minnow-input><minnow-input name="check-out" label="Check-out date" placeholder="YYYY-MM-DD" pattern="\d{4}-\d{2}-\d{2}" hint="Format: YYYY-MM-DD" required></minnow-input></section><section class="mn-grid mn-grid--cols-1 mn-grid--cols-2@md mn-gap--4"><minnow-spinbutton name="adults" label="Adults" min="1" max="8" value="2"></minnow-spinbutton><minnow-spinbutton name="children" label="Children" min="0" max="6" value="0"></minnow-spinbutton></section><minnow-spinbutton name="rooms" label="Rooms" min="1" max="5" value="1"></minnow-spinbutton><footer class="mn-cluster mn-justify--end"><minnow-button type="submit" variant="primary">Search</minnow-button></footer></form>
+<script src="../../assets/minnow/screens.js"></script>
+</body></html>

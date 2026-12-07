@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="danger-zone"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Danger zone</title>
+<link rel="stylesheet" href="../../assets/minnow/styles.css">
+<script>
+window.__dsgen = { errors: [] }
+addEventListener('error', e => window.__dsgen.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsgen-frame', height: h, errors: window.__dsgen.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script></head>
+<body><minnow-card class="mn-border mn-border--danger"><h2 slot="heading">Danger zone</h2><section class="mn-stack"><p><strong>Delete this project</strong></p><p>Deleting the project permanently removes its files, settings, deployments and member access. Anyone with a link to it will lose access. This can't be undone.</p></section><minnow-button slot="actions" variant="danger" id="delete-project-open">Delete project</minnow-button></minnow-card><minnow-alert-dialog id="delete-project-dialog" no-close-button><h2 slot="heading">Delete project?</h2><p>The project and all of its files, settings and deployments will be permanently deleted. You can't undo this.</p><minnow-button slot="footer" id="delete-project-cancel" data-value="cancel">Cancel</minnow-button><minnow-button slot="footer" variant="danger" id="delete-project-confirm" data-value="delete">Delete</minnow-button></minnow-alert-dialog>
+<script src="../../assets/minnow/screens.js"></script>
+</body></html>

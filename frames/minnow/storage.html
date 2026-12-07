@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="storage"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Storage</title>
+<link rel="stylesheet" href="../../assets/minnow/styles.css">
+<script>
+window.__dsgen = { errors: [] }
+addEventListener('error', e => window.__dsgen.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsgen-frame', height: h, errors: window.__dsgen.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script></head>
+<body><section class="mn-stack mn-gap--4 mn-max-width--md"><h2 class="mn-type--headline-sm">Storage</h2><minnow-meter label="Storage used" value="72" min="0" max="100" low="70" high="90" optimum="0" value-text="72 GB of 100 GB used"></minnow-meter><minnow-alert variant="warning"><span slot="heading">Storage almost full</span><span class="mn-flank--end mn-gap--3 mn-align--center"><span>You've used 72 GB of your 100 GB. Upgrade to keep uploading files.</span><minnow-button variant="primary" size="s">Upgrade</minnow-button></span></minnow-alert><section class="mn-stack mn-gap--3" aria-labelledby="uploads-title"><h3 id="uploads-title" class="mn-type--title-md">Uploads in progress</h3><ul class="mn-reset-list mn-stack mn-gap--3"><li><minnow-progress label="vacation-photos.zip" value="0.45" value-text="45%"></minnow-progress></li><li><minnow-progress label="project-report.pdf" value="0.8" value-text="80%"></minnow-progress></li><li><minnow-progress label="family-video.mp4" value="0.12" value-text="12%"></minnow-progress></li></ul></section></section>
+<script src="../../assets/minnow/screens.js"></script>
+</body></html>

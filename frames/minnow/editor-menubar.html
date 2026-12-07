@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="editor-menubar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Editor menubar</title>
+<link rel="stylesheet" href="../../assets/minnow/styles.css">
+<script>
+window.__dsgen = { errors: [] }
+addEventListener('error', e => window.__dsgen.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsgen-frame', height: h, errors: window.__dsgen.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script></head>
+<body><header class="mn-stack mn-gap--3"><minnow-menubar label="Editor"><minnow-menu-item>File</minnow-menu-item><minnow-menu><minnow-menu-item keyshortcuts="Control+N">New<span slot="end">Ctrl+N</span></minnow-menu-item><minnow-menu-item keyshortcuts="Control+O">Open<span slot="end">Ctrl+O</span></minnow-menu-item><minnow-menu-item keyshortcuts="Control+S">Save<span slot="end">Ctrl+S</span></minnow-menu-item><hr><minnow-menu-item>Export</minnow-menu-item><minnow-menu><minnow-menu-item>PDF</minnow-menu-item><minnow-menu-item>HTML</minnow-menu-item></minnow-menu></minnow-menu><minnow-menu-item>Edit</minnow-menu-item><minnow-menu><minnow-menu-item keyshortcuts="Control+Z">Undo<span slot="end">Ctrl+Z</span></minnow-menu-item><minnow-menu-item keyshortcuts="Control+Y">Redo<span slot="end">Ctrl+Y</span></minnow-menu-item><hr><minnow-menu-item keyshortcuts="Control+X">Cut<span slot="end">Ctrl+X</span></minnow-menu-item><minnow-menu-item keyshortcuts="Control+C">Copy<span slot="end">Ctrl+C</span></minnow-menu-item><minnow-menu-item keyshortcuts="Control+V">Paste<span slot="end">Ctrl+V</span></minnow-menu-item></minnow-menu><minnow-menu-item>View</minnow-menu-item><minnow-menu><minnow-menu-item>Zoom in</minnow-menu-item><minnow-menu-item>Zoom out</minnow-menu-item><hr><minnow-menu-item type="checkbox" checked>Show sidebar</minnow-menu-item></minnow-menu></minnow-menubar><h1 class="mn-type--headline-md">Quarterly report draft</h1></header>
+<script src="../../assets/minnow/screens.js"></script>
+</body></html>
