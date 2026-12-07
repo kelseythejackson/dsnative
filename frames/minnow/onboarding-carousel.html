@@ -4,10 +4,10 @@
 <title>Onboarding carousel</title>
 <link rel="stylesheet" href="../../assets/minnow/styles.css">
 <script>
-window.__dsgen = { errors: [] }
-addEventListener('error', e => window.__dsgen.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
 let lastHeight = 0
-const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsgen-frame', height: h, errors: window.__dsgen.errors.length }, '*') } }
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
 addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
 </script></head>
 <body><section class="mn-stack mn-gap--4 mn-max-width--md"><minnow-carousel label="Getting started" picker="tabs"><minnow-carousel-slide labelledby="slide-1-title"><h2 id="slide-1-title">Welcome</h2><p>Thanks for joining — let's get you set up in a few quick steps.</p></minnow-carousel-slide><minnow-carousel-slide labelledby="slide-2-title"><h2 id="slide-2-title">Create a project</h2><p>Projects keep your work, files and conversations together in one place.</p></minnow-carousel-slide><minnow-carousel-slide labelledby="slide-3-title"><h2 id="slide-3-title">Invite your team</h2><p>Add teammates by email so everyone can collaborate from day one.</p></minnow-carousel-slide><minnow-carousel-slide labelledby="slide-4-title"><h2 id="slide-4-title">You are ready</h2><p>Everything is in place, so start building your first project now.</p></minnow-carousel-slide></minnow-carousel><footer class="mn-cluster mn-justify--between mn-align--center"><minnow-link><a href="/app/">Skip</a></minnow-link><minnow-button variant="primary">Get started</minnow-button></footer></section>

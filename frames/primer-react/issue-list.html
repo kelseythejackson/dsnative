@@ -4,10 +4,10 @@
 <title>Issue list</title>
 <link rel="stylesheet" href="../../assets/primer-react/styles.css">
 <script>
-window.__dsgen = { errors: [] }
-addEventListener('error', e => window.__dsgen.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
 let lastHeight = 0
-const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsgen-frame', height: h, errors: window.__dsgen.errors.length }, '*') } }
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
 addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
 </script></head>
 <body><div id="root"></div>

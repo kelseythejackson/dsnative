@@ -4,10 +4,10 @@
 <title>File browser</title>
 <link rel="stylesheet" href="../../assets/minnow/styles.css">
 <script>
-window.__dsgen = { errors: [] }
-addEventListener('error', e => window.__dsgen.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
 let lastHeight = 0
-const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsgen-frame', height: h, errors: window.__dsgen.errors.length }, '*') } }
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
 addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
 </script></head>
 <body><section class="mn-stack mn-gap--3"><h2 id="fb-title" class="mn-type--title-md">Files</h2><minnow-toolbar label="File actions"><minnow-button size="s">New folder</minnow-button><minnow-button size="s">Rename</minnow-button><minnow-button size="s" variant="danger">Delete</minnow-button></minnow-toolbar><minnow-tree labelledby="fb-title" selection="single"><minnow-tree-item open>src<minnow-tree-item branch>components</minnow-tree-item><minnow-tree-item branch>utils</minnow-tree-item></minnow-tree-item><minnow-tree-item branch>docs</minnow-tree-item><minnow-tree-item selected>README.md</minnow-tree-item></minnow-tree></section>

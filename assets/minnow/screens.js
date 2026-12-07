@@ -7377,4 +7377,4 @@
             >
               ${Zd}
             </button>`:h}</span
-    >`}};Ae([_()],oe.prototype,"text",void 0);Ae([_()],oe.prototype,"hasStart",void 0);Ae([fs('[part="remove"]')],oe.prototype,"removeButton",void 0);Ae([l({type:Boolean,reflect:!0})],oe.prototype,"removable",void 0);Ae([l({type:Boolean,reflect:!0})],oe.prototype,"disabled",void 0);Ae([l({reflect:!0,converter:Yd})],oe.prototype,"variant",void 0);Ae([l()],oe.prototype,"value",void 0);Ae([l({attribute:"remove-label"})],oe.prototype,"removeLabel",void 0);oe=Ae([f("minnow-tag")],oe);globalThis.__dsgenLibrary=Un;})();
+    >`}};Ae([_()],oe.prototype,"text",void 0);Ae([_()],oe.prototype,"hasStart",void 0);Ae([fs('[part="remove"]')],oe.prototype,"removeButton",void 0);Ae([l({type:Boolean,reflect:!0})],oe.prototype,"removable",void 0);Ae([l({type:Boolean,reflect:!0})],oe.prototype,"disabled",void 0);Ae([l({reflect:!0,converter:Yd})],oe.prototype,"variant",void 0);Ae([l()],oe.prototype,"value",void 0);Ae([l({attribute:"remove-label"})],oe.prototype,"removeLabel",void 0);oe=Ae([f("minnow-tag")],oe);globalThis.__dsnativeLibrary=Un;})();

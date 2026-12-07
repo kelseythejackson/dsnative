@@ -4,10 +4,10 @@
 <title>Sign in</title>
 <link rel="stylesheet" href="../../assets/minnow/styles.css">
 <script>
-window.__dsgen = { errors: [] }
-addEventListener('error', e => window.__dsgen.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
 let lastHeight = 0
-const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsgen-frame', height: h, errors: window.__dsgen.errors.length }, '*') } }
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
 addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
 </script></head>
 <body><main class="mn-max-width--sm"><form class="mn-stack mn-gap--4" aria-labelledby="signin-title"><h1 id="signin-title" class="mn-type--headline-md">Sign in</h1><minnow-input name="email" type="email" autocomplete="email" label="Email" required></minnow-input><minnow-input name="password" type="password" autocomplete="current-password" label="Password" required></minnow-input><minnow-checkbox name="remember" label="Keep me signed in"></minnow-checkbox><minnow-button type="submit" variant="primary" class="mn-width--full">Sign in</minnow-button><p class="mn-text-align--center"><minnow-link><a href="/forgot-password">Forgot your password?</a></minnow-link></p></form></main>
