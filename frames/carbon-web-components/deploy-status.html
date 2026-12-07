@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="deploy-status"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Deploy status</title>
+<link rel="stylesheet" href="../../assets/carbon-web-components/styles.css">
+<script>
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script>
+<script defer src="../../assets/carbon-web-components/screens.js"></script></head>
+<body><main><cds-breadcrumb><cds-breadcrumb-item><cds-breadcrumb-link href="#projects">Projects</cds-breadcrumb-link></cds-breadcrumb-item><cds-breadcrumb-item><cds-breadcrumb-link href="#api-gateway">api-gateway</cds-breadcrumb-link></cds-breadcrumb-item><cds-breadcrumb-item><cds-breadcrumb-link is-currentpage aria-current="page">Deployments</cds-breadcrumb-link></cds-breadcrumb-item></cds-breadcrumb><h1>Deployment details</h1><cds-inline-notification kind="success" open title="Deployment succeeded" subtitle="api-gateway v2.4.1 is live in us-east-1."></cds-inline-notification><section aria-labelledby="facts-heading"><h2 id="facts-heading">Deployment facts</h2><cds-structured-list><cds-structured-list-head><cds-structured-list-header-row><cds-structured-list-header-cell>Property</cds-structured-list-header-cell><cds-structured-list-header-cell>Value</cds-structured-list-header-cell></cds-structured-list-header-row></cds-structured-list-head><cds-structured-list-body><cds-structured-list-row><cds-structured-list-cell>Version</cds-structured-list-cell><cds-structured-list-cell>v2.4.1</cds-structured-list-cell></cds-structured-list-row><cds-structured-list-row><cds-structured-list-cell>Region</cds-structured-list-cell><cds-structured-list-cell>us-east-1</cds-structured-list-cell></cds-structured-list-row><cds-structured-list-row><cds-structured-list-cell>Started</cds-structured-list-cell><cds-structured-list-cell><time datetime="2024-05-14T09:32:00Z">May 14, 2024, 09:32 UTC</time></cds-structured-list-cell></cds-structured-list-row><cds-structured-list-row><cds-structured-list-cell>Duration</cds-structured-list-cell><cds-structured-list-cell>3m 42s</cds-structured-list-cell></cds-structured-list-row></cds-structured-list-body></cds-structured-list></section><section aria-labelledby="command-heading"><h2 id="command-heading">Deploy command</h2><cds-code-snippet type="single">deploy --project api-gateway --version v2.4.1 --region us-east-1</cds-code-snippet></section></main>
+</body></html>

@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="onboarding-steps"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Onboarding steps</title>
+<link rel="stylesheet" href="../../assets/carbon-web-components/styles.css">
+<script>
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script>
+<script defer src="../../assets/carbon-web-components/screens.js"></script></head>
+<body><cds-stack gap="7"><h1>Set up your account</h1><cds-progress-indicator current-index="1" space-equally><cds-progress-step label="Account" state="complete" secondary-label="Completed"></cds-progress-step><cds-progress-step label="Workspace" state="current"></cds-progress-step><cds-progress-step label="Invite team" state="incomplete"></cds-progress-step></cds-progress-indicator><cds-form><cds-stack gap="6"><h2>Create your workspace</h2><p>Give your workspace a name and choose the web address your team will use to sign in.</p><cds-form-item><cds-text-input label="Workspace name" name="workspace-name" placeholder="e.g. Acme Design" helper-text="You can change this later." required></cds-text-input></cds-form-item><cds-form-item><cds-text-input label="Workspace URL" name="workspace-url" type="url" placeholder="https://acme-design.example.com" helper-text="Use lowercase letters, numbers and hyphens." required></cds-text-input></cds-form-item><cds-button-set><cds-button kind="secondary">Back</cds-button><cds-button kind="primary" type="submit">Next</cds-button></cds-button-set></cds-stack></cds-form></cds-stack>
+</body></html>

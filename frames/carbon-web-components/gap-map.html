@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="gap-map"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>MAP</title>
+<link rel="stylesheet" href="../../assets/carbon-web-components/styles.css">
+<script>
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script>
+<script defer src="../../assets/carbon-web-components/screens.js"></script></head>
+<body><cds-grid><cds-column lg="16" md="8" sm="4"><h1>Data center locations</h1><p>Our infrastructure runs in five regions worldwide. Choose a region close to your users for the lowest latency.</p></cds-column><cds-column lg="16" md="8" sm="4"><cds-contained-list label="Regions" kind="on-page" size="lg"><cds-contained-list-item>US East — Washington, DC<cds-contained-list-description>North America · 3 availability zones</cds-contained-list-description><cds-tag slot="action" type="green" size="sm">Available</cds-tag></cds-contained-list-item><cds-contained-list-item>US South — Dallas<cds-contained-list-description>North America · 3 availability zones</cds-contained-list-description><cds-tag slot="action" type="green" size="sm">Available</cds-tag></cds-contained-list-item><cds-contained-list-item>EU Central — Frankfurt<cds-contained-list-description>Europe · 3 availability zones</cds-contained-list-description><cds-tag slot="action" type="green" size="sm">Available</cds-tag></cds-contained-list-item><cds-contained-list-item>Japan — Tokyo<cds-contained-list-description>Asia Pacific · 3 availability zones</cds-contained-list-description><cds-tag slot="action" type="green" size="sm">Available</cds-tag></cds-contained-list-item><cds-contained-list-item>Australia — Sydney<cds-contained-list-description>Asia Pacific · 2 availability zones</cds-contained-list-description><cds-tag slot="action" type="blue" size="sm">Expanding</cds-tag></cds-contained-list-item></cds-contained-list></cds-column></cds-grid>
+</body></html>

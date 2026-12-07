@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="app-shell"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>APP shell</title>
+<link rel="stylesheet" href="../../assets/carbon-web-components/styles.css">
+<script>
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script>
+<script defer src="../../assets/carbon-web-components/screens.js"></script></head>
+<body><cds-header aria-label="Cloud Console"><cds-skip-to-content href="#main-content"></cds-skip-to-content><cds-header-menu-button button-label-active="Close menu" button-label-inactive="Open menu"></cds-header-menu-button><cds-header-name href="#">Cloud Console</cds-header-name><cds-header-global-action button-label-inactive="Search" button-label-active="Close search" tooltip-text="Search" aria-label="Search"></cds-header-global-action><cds-header-global-action button-label-inactive="Notifications" button-label-active="Close notifications" tooltip-text="Notifications" aria-label="Notifications"></cds-header-global-action></cds-header><cds-side-nav aria-label="Side navigation" expanded><cds-side-nav-items><cds-side-nav-link href="#" active aria-current="page">Dashboard</cds-side-nav-link><cds-side-nav-menu title="Projects"><cds-side-nav-menu-item href="#">Web storefront</cds-side-nav-menu-item><cds-side-nav-menu-item href="#">Data pipeline</cds-side-nav-menu-item><cds-side-nav-menu-item href="#">Mobile API</cds-side-nav-menu-item></cds-side-nav-menu><cds-side-nav-link href="#">Settings</cds-side-nav-link></cds-side-nav-items></cds-side-nav><main id="main-content"><h1>Dashboard</h1><p>Welcome to Cloud Console.</p></main>
+</body></html>

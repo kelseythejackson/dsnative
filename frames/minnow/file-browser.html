@@ -9,7 +9,7 @@ addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught',
 let lastHeight = 0
 const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
 addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
-</script></head>
+</script>
+<script defer src="../../assets/minnow/screens.js"></script></head>
 <body><section class="mn-stack mn-gap--3"><h2 id="fb-title" class="mn-type--title-md">Files</h2><minnow-toolbar label="File actions"><minnow-button size="s">New folder</minnow-button><minnow-button size="s">Rename</minnow-button><minnow-button size="s" variant="danger">Delete</minnow-button></minnow-toolbar><minnow-tree labelledby="fb-title" selection="single"><minnow-tree-item open>src<minnow-tree-item branch>components</minnow-tree-item><minnow-tree-item branch>utils</minnow-tree-item></minnow-tree-item><minnow-tree-item branch>docs</minnow-tree-item><minnow-tree-item selected>README.md</minnow-tree-item></minnow-tree></section>
-<script src="../../assets/minnow/screens.js"></script>
 </body></html>

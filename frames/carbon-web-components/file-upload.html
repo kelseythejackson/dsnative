@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="file-upload"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>File upload</title>
+<link rel="stylesheet" href="../../assets/carbon-web-components/styles.css">
+<script>
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script>
+<script defer src="../../assets/carbon-web-components/screens.js"></script></head>
+<body><cds-stack gap="6"><h2>Upload documents</h2><cds-file-uploader label-title="Upload files" label-description="Max file size is 500 MB. Supported file types are .pdf and .docx."><cds-file-uploader-drop-container accept=".pdf .docx" multiple name="documents">Drag and drop files here or click to upload</cds-file-uploader-drop-container><cds-file-uploader-item state="complete" icon-description="Delete this file">project-proposal.pdf</cds-file-uploader-item><cds-file-uploader-item state="uploading">contract-draft.docx</cds-file-uploader-item></cds-file-uploader><cds-button kind="primary" type="submit">Submit</cds-button></cds-stack>
+</body></html>

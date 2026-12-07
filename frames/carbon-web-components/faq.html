@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="faq"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>FAQ</title>
+<link rel="stylesheet" href="../../assets/carbon-web-components/styles.css">
+<script>
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script>
+<script defer src="../../assets/carbon-web-components/screens.js"></script></head>
+<body><section><h1>Billing help</h1><p>Answers to common questions about billing and payments.</p><cds-accordion><cds-accordion-item title="How do I update my payment method?" open><p>Go to Account settings, open the Billing tab and select Edit next to your current payment method. Enter the new card or bank details and save.</p></cds-accordion-item><cds-accordion-item title="When will I be charged?"><p>Charges are made on the first day of each billing cycle. Usage-based charges for the previous cycle appear on the same invoice.</p></cds-accordion-item><cds-accordion-item title="Where can I download my invoices?"><p>All invoices are available under Billing, then Invoices. Select an invoice to download it as a PDF.</p></cds-accordion-item><cds-accordion-item title="How do I request a refund?"><p>Contact support within 30 days of the charge with your invoice number. Approved refunds are returned to the original payment method within 5 to 10 business days.</p></cds-accordion-item></cds-accordion></section>
+</body></html>

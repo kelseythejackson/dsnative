@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="settings-tabs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Settings tabs</title>
+<link rel="stylesheet" href="../../assets/carbon-web-components/styles.css">
+<script>
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script>
+<script defer src="../../assets/carbon-web-components/screens.js"></script></head>
+<body><cds-stack gap="6"><h1>Account settings</h1><cds-tabs value="security"><cds-tab id="tab-profile" value="profile" target="panel-profile">Profile</cds-tab><cds-tab id="tab-security" value="security" target="panel-security">Security</cds-tab><cds-tab id="tab-notifications" value="notifications" target="panel-notifications">Notifications</cds-tab></cds-tabs><section id="panel-profile" role="tabpanel" aria-labelledby="tab-profile" hidden><cds-stack gap="5"><h2>Profile</h2><cds-text-input label="Full name" name="full-name" value="Jane Doe"></cds-text-input><cds-text-input label="Email" type="email" name="email" value="jane.doe@example.com"></cds-text-input></cds-stack></section><section id="panel-security" role="tabpanel" aria-labelledby="tab-security"><cds-form><cds-stack gap="6"><h2>Security</h2><cds-toggle id="two-factor-toggle" label-text="Two-factor authentication" label-a="On" label-b="Off" name="two-factor" helper-text="Require a verification code when signing in"></cds-toggle><cds-password-input label="Password" name="password" placeholder="Enter a new password" helper-text="Use at least 12 characters" autocomplete="new-password" show-password-visibility-toggle></cds-password-input><cds-button kind="primary" type="submit">Save</cds-button></cds-stack></cds-form></section><section id="panel-notifications" role="tabpanel" aria-labelledby="tab-notifications" hidden><cds-stack gap="5"><h2>Notifications</h2><cds-checkbox-group legend-text="Email me about"><cds-checkbox id="notify-security" label-text="Security alerts" name="notify-security" checked></cds-checkbox><cds-checkbox id="notify-product" label-text="Product updates" name="notify-product"></cds-checkbox></cds-checkbox-group></cds-stack></section></cds-stack>
+</body></html>

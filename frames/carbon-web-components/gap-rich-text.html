@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="gap-rich-text"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Rich text</title>
+<link rel="stylesheet" href="../../assets/carbon-web-components/styles.css">
+<script>
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script>
+<script defer src="../../assets/carbon-web-components/screens.js"></script></head>
+<body><cds-form><cds-stack gap="5"><h2>Release notes</h2><cds-textarea label="Release notes" name="release-notes" rows="10" placeholder="Describe what changed in this release" helper-text="Plain text only. Rich formatting is not available in this field." enable-counter max-count="2000"></cds-textarea><cds-button-set><cds-button kind="secondary">Cancel</cds-button><cds-button kind="primary" type="submit">Save release notes</cds-button></cds-button-set></cds-stack></cds-form>
+</body></html>

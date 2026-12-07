@@ -9,7 +9,7 @@ addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught',
 let lastHeight = 0
 const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
 addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
-</script></head>
+</script>
+<script defer src="../../assets/minnow/screens.js"></script></head>
 <body><section class="mn-stack mn-gap--4 mn-max-width--sm"><h2 class="mn-type--headline-sm">Profile</h2><form class="mn-stack mn-gap--4" aria-label="Profile"><minnow-input name="name" label="Name" autocomplete="name" required value="Ada Lovelace"></minnow-input><minnow-input name="email" type="email" label="Email" autocomplete="email" required value="ada@example.com"></minnow-input><span class="mn-cluster"><minnow-button type="submit" variant="primary">Save</minnow-button></span></form><minnow-alert variant="success" polite hidden>Profile saved</minnow-alert></section>
-<script src="../../assets/minnow/screens.js"></script>
 </body></html>

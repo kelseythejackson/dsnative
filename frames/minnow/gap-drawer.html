@@ -9,7 +9,7 @@ addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught',
 let lastHeight = 0
 const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
 addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
-</script></head>
+</script>
+<script defer src="../../assets/minnow/screens.js"></script></head>
 <body><minnow-button id="open-nav" label="Open menu"><svg slot="start" aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="12" x2="20" y2="12"></line><line x1="4" y1="18" x2="20" y2="18"></line></svg>Menu</minnow-button><minnow-dialog id="nav-drawer" light-dismiss close-label="Close menu"><h2 slot="heading">Tidewater</h2><nav aria-label="Main"><ul class="mn-reset-list mn-stack mn-gap--2"><li><minnow-link current="page"><a href="/">Home</a></minnow-link></li><li><minnow-link><a href="/projects/">Projects</a></minnow-link></li><li><minnow-link><a href="/messages/">Messages</a></minnow-link></li><li><minnow-link><a href="/reports/">Reports</a></minnow-link></li><li><minnow-link><a href="/settings/">Settings</a></minnow-link></li></ul></nav><minnow-button slot="footer" variant="danger" class="mn-width--full">Sign out</minnow-button></minnow-dialog>
-<script src="../../assets/minnow/screens.js"></script>
 </body></html>

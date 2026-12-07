@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="filters-panel"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Filters panel</title>
+<link rel="stylesheet" href="../../assets/carbon-web-components/styles.css">
+<script>
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script>
+<script defer src="../../assets/carbon-web-components/screens.js"></script></head>
+<body><section aria-labelledby="filter-title"><cds-stack gap="6"><h2 id="filter-title">Filter resources</h2><cds-search label-text="Search resources" placeholder="Search by name or ID" size="md"></cds-search><cds-date-picker allow-input><cds-date-picker-input kind="from" label-text="Start date" placeholder="mm/dd/yyyy"></cds-date-picker-input><cds-date-picker-input kind="to" label-text="End date" placeholder="mm/dd/yyyy"></cds-date-picker-input></cds-date-picker><cds-multi-select title-text="Resource types" label="Select resource types" helper-text="Choose one or more types"><cds-multi-select-item value="vm">Virtual machine</cds-multi-select-item><cds-multi-select-item value="container">Container</cds-multi-select-item><cds-multi-select-item value="database">Database</cds-multi-select-item><cds-multi-select-item value="storage">Storage bucket</cds-multi-select-item><cds-multi-select-item value="function">Serverless function</cds-multi-select-item></cds-multi-select><cds-slider label-text="Minimum CPU usage (%)" min="0" max="100" step="1" value="0" min-label="0%" max-label="100%"><cds-slider-input aria-label="Minimum CPU usage" type="number" min="0" max="100" step="1" value="0"></cds-slider-input></cds-slider><cds-button-set><cds-button kind="secondary" type="reset">Reset</cds-button><cds-button kind="primary" type="button">Apply</cds-button></cds-button-set></cds-stack></section>
+</body></html>

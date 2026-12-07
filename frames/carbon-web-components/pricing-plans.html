@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="pricing-plans"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Pricing plans</title>
+<link rel="stylesheet" href="../../assets/carbon-web-components/styles.css">
+<script>
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script>
+<script defer src="../../assets/carbon-web-components/screens.js"></script></head>
+<body><cds-stack gap="6"><h2>Choose a plan</h2><cds-tile-group><span slot="legend">Select a plan</span><cds-radio-tile name="plan" value="lite"><h3>Lite</h3><p><strong>$0</strong> / month</p><ul><li>1 project</li><li>Community support</li></ul></cds-radio-tile><cds-radio-tile name="plan" value="standard" selected><h3>Standard</h3><p><strong>$29</strong> / month</p><ul><li>10 projects</li><li>Email support</li></ul></cds-radio-tile><cds-radio-tile name="plan" value="enterprise"><h3>Enterprise</h3><p><strong>$99</strong> / month</p><ul><li>Unlimited projects</li><li>24/7 dedicated support</li></ul></cds-radio-tile></cds-tile-group><cds-button kind="primary">Continue</cds-button></cds-stack>
+</body></html>

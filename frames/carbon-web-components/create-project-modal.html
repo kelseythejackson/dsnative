@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="create-project-modal"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Create project modal</title>
+<link rel="stylesheet" href="../../assets/carbon-web-components/styles.css">
+<script>
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script>
+<script defer src="../../assets/carbon-web-components/screens.js"></script></head>
+<body><cds-button kind="primary">Create project</cds-button><cds-modal open aria-label="Create project" size="sm"><cds-modal-header><cds-modal-close-button close-button-label="Close"></cds-modal-close-button><cds-modal-heading>Create project</cds-modal-heading></cds-modal-header><cds-modal-body><cds-stack gap="6"><cds-text-input label="Project name" name="project-name" placeholder="e.g. Customer analytics" required></cds-text-input><cds-textarea label="Description" name="description" placeholder="Describe the purpose of this project" rows="4"></cds-textarea><cds-dropdown title-text="Region" label="Select a region" name="region"><cds-dropdown-item value="us-south">US South</cds-dropdown-item><cds-dropdown-item value="eu-de">EU Germany</cds-dropdown-item><cds-dropdown-item value="jp-tok">Tokyo</cds-dropdown-item></cds-dropdown></cds-stack></cds-modal-body><cds-modal-footer><cds-button kind="secondary">Cancel</cds-button><cds-button kind="primary">Create</cds-button></cds-modal-footer></cds-modal>
+</body></html>

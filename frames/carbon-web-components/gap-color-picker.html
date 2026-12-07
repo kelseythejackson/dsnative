@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="gap-color-picker"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Color picker</title>
+<link rel="stylesheet" href="../../assets/carbon-web-components/styles.css">
+<script>
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script>
+<script defer src="../../assets/carbon-web-components/screens.js"></script></head>
+<body><section aria-labelledby="branding-title"><cds-stack gap="6"><h2 id="branding-title">Workspace branding</h2><p>Choose the accent color used across your workspace.</p><cds-form><cds-stack gap="5"><cds-slider label-text="Accent hue" min="0" max="360" step="1" value="210" min-label="0°" max-label="360°" name="accent-hue"></cds-slider><cds-text-input label="Accent color (hex)" name="accent-hex" value="#0F62FE" placeholder="#RRGGBB" pattern="^#[0-9A-Fa-f]{6}$" helper-text="Enter a 6-digit hex value, e.g. #0F62FE"></cds-text-input><cds-button kind="primary" type="submit">Save</cds-button></cds-stack></cds-form></cds-stack></section>
+</body></html>
