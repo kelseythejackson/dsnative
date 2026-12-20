@@ -1,11 +1,14 @@
 // Build the system prompt from the catalog. Everything the model may use is listed here,
 // rendered compactly; the policy section is generated from the same policy the validator
 // enforces. The text is deterministic for a given catalog + policy so it caches.
+// A prop several components take identically (Primer's buttons share loading, size, variant)
+// is described once under "Shared props"; each component names it on a "shared:" line.
 import { resolvePolicy } from './validate/rules.js'
 
 const MAX_EXAMPLE_CHARS = 1400
 const INTERACTIVE = new Set(['a', 'button', 'input', 'select', 'textarea', 'summary', 'details', 'label', 'form', 'option', 'dialog', 'img'])
 const MAX_TYPE_CHARS = 90
+const SHARED_MIN = 3
 
 function firstSentence(text, max = 110) {
   if (!text) return ''
@@ -13,8 +16,7 @@ function firstSentence(text, max = 110) {
   return s.length > max ? s.slice(0, max - 1) + '…' : s
 }
 
-function propSignature(p, policy) {
-  const poly = new Set(policy.polymorphicProps)
+function propHead(p) {
   let type
   if (p.kind === 'enum') type = p.values.map(v => JSON.stringify(v)).join(' | ') + (p.allowsBoolean ? ' | boolean' : '')
   else if (p.kind === 'boolean') type = 'boolean'
@@ -25,11 +27,51 @@ function propSignature(p, policy) {
   else type = (p.type || p.kind).replace(/\s+/g, ' ')
   if (type.length > MAX_TYPE_CHARS) type = type.slice(0, MAX_TYPE_CHARS - 1) + '…'
   if (p.responsive) type += ` (or per-breakpoint {${(p.responsiveKeys || []).join(', ')}})`
-  const desc = firstSentence(p.description, 80)
-  return `${p.name}${p.required ? '' : '?'}: ${type}${p.default != null ? ` = ${JSON.stringify(p.default)}` : ''}${desc ? ` — ${desc}` : ''}`
+  return `${p.name}${p.required ? '' : '?'}: ${type}${p.default != null ? ` = ${JSON.stringify(p.default)}` : ''}`
 }
 
-function renderComponent(c, catalog, policy) {
+function propSignature(p, desc = firstSentence(p.description, 80)) {
+  return `${propHead(p)}${desc ? ` — ${desc}` : ''}`
+}
+
+// The props a component lists itself (escape hatches, deprecated and open polymorphic props
+// are left out; those are described elsewhere or not at all).
+function listedProps(c, policy) {
+  const escape = new Set(policy.escapeHatchProps)
+  const poly = new Set(policy.polymorphicProps)
+  return c.props.filter(p => !escape.has(p.name) && !p.deprecated && !p.name.startsWith('UNSAFE') && !(poly.has(p.name) && p.kind !== 'enum'))
+}
+
+/**
+ * Props several components take with the same name, type, required and default, described once:
+ * Map(prop name -> { head, desc }). The shared entry carries a description only if most of them
+ * give it, so none written for one component (a card's children) speaks for all; the others
+ * mostly say the same thing in other words. Where one name has several such variants, the most
+ * common is shared.
+ */
+export function planSharedProps(components, policy) {
+  const byHead = new Map()
+  for (const c of components) {
+    for (const p of listedProps(c, policy)) {
+      const head = propHead(p)
+      if (head.includes('…')) continue
+      if (!byHead.has(head)) byHead.set(head, { name: p.name, head, ids: new Set(), descs: new Map() })
+      const e = byHead.get(head)
+      e.ids.add(c.id)
+      const d = firstSentence(p.description, 80)
+      if (d) e.descs.set(d, (e.descs.get(d) || 0) + 1)
+    }
+  }
+  const shared = new Map()
+  for (const e of [...byHead.values()].filter(e => e.ids.size >= SHARED_MIN).sort((a, b) => b.ids.size - a.ids.size || a.head.localeCompare(b.head))) {
+    if (shared.has(e.name)) continue
+    const [top, n] = [...e.descs].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0] || []
+    shared.set(e.name, { head: e.head, desc: n * 2 > e.ids.size ? top : '' })
+  }
+  return shared
+}
+
+function renderComponent(c, catalog, policy, shared = new Map()) {
   const escape = new Set(policy.escapeHatchProps)
   const lines = []
   const top = c.name.split('.')[0]
@@ -38,6 +80,7 @@ function renderComponent(c, catalog, policy) {
     : `### <${c.name}> — import { ${c.exportName || top} } from ${JSON.stringify(c.importPath)}`
   const tags = []
   if (c.status === 'experimental') tags.push('experimental')
+  if (c.inheritedPropsSet) tags.push(c.openProps ? '+standard HTML attributes' : '+HTML attributes')
   if (c.rules?.requiresAncestor) {
     const parent = catalog.components[c.rules.requiresAncestor]?.name || c.rules.requiresAncestor
     tags.push(`must be inside <${parent}>`)
@@ -47,11 +90,14 @@ function renderComponent(c, catalog, policy) {
   if (desc) lines.push(desc)
   const poly = new Set(policy.polymorphicProps)
   // Open polymorphic props are listed separately, with only the values that make sense here.
-  const props = c.props.filter(p => !escape.has(p.name) && !p.deprecated && !p.name.startsWith('UNSAFE') && !(poly.has(p.name) && p.kind !== 'enum'))
-  if (props.length) lines.push('props: ' + props.map(p => propSignature(p, policy)).join('; '))
+  const props = listedProps(c, policy)
+  const isShared = p => shared.get(p.name)?.head === propHead(p)
+  const own = props.filter(p => !isShared(p))
+  const common = props.filter(isShared)
+  if (own.length) lines.push('props: ' + own.map(p => propSignature(p)).join('; '))
+  if (common.length) lines.push(`shared: ${common.map(p => p.name).join(', ')}`)
   const usually = (c.usuallySet || []).filter(u => u.uses === u.of && !escape.has(u.prop) && !poly.has(u.prop))
   if (usually.length) lines.push(`always set in the examples (pass these unless you have a reason not to): ${usually.map(u => u.prop).join(', ')}`)
-  if (c.inheritedPropsSet) lines.push(c.openProps ? 'also: standard HTML attributes' : 'also: its HTML element\'s attributes (aria-*, id, onClick, …)')
   const storyOnly = policy.allowStoryPropsOnOpenTypes && c.openProps ? Object.keys(c.propsSeenInStoriesButNotInTypes || {}).filter(n => !/^(margin|padding|color|width|height)/.test(n)) : []
   const overrides = policy.propOverrides?.[c.id] || []
   if (storyOnly.length || overrides.length) lines.push(`also allowed: ${[...storyOnly, ...overrides].join(', ')}`)
@@ -115,10 +161,17 @@ Return JSON with:
   const hooks = (catalog.hooks || []).filter(h => h.status !== 'deprecated')
   if (hooks.length) out.push(`## Hooks\n${hooks.map(h => `- ${h.name} (from ${JSON.stringify(h.importPath)})${h.description ? `: ${firstSentence(h.description, 120)}` : ''}`).join('\n')}`)
 
+  const shared = planSharedProps(allowed, policy)
+  if (shared.size) {
+    out.push(`## Shared props
+Props several components take with the same type and meaning. A component's "shared:" line names the ones it takes; each works as described here. A component marked +HTML attributes also takes its HTML element's attributes (aria-*, id, onClick, …); one marked +standard HTML attributes takes any standard HTML attribute.
+${[...shared.values()].map(e => `- ${e.head}${e.desc ? ` — ${e.desc}` : ''}`).join('\n')}`)
+  }
+
   out.push('## Components')
   for (const topId of order) {
     const list = groups.get(topId).sort((a, b) => (a.id === topId ? -1 : b.id === topId ? 1 : a.name.localeCompare(b.name)))
-    const block = list.map(c => renderComponent(c, catalog, policy))
+    const block = list.map(c => renderComponent(c, catalog, policy, shared))
     const top = catalog.components[topId]
     const ex = top && pickExample(top, catalog)
     if (ex) block.push(`Example (from the library's stories; story args inlined, data may be defined elsewhere):\n\`\`\`jsx\n${ex.code}\n\`\`\``)

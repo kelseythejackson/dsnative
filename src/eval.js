@@ -4,12 +4,15 @@
 //   renders:                   the final code mounted in headless Chromium without errors
 //   gap cases:                 the expected gap is named in `gaps`, and the code is compliant
 //                              (so the missing piece was not faked with HTML or invented parts)
+// With `baseline`, the model gets the same rules but no catalog, and one attempt: what a coding
+// agent does from memory, graded by the same validator.
 import fs from 'node:fs'
 import path from 'node:path'
 import { createPipeline, writeResult } from './pipeline.js'
 
-export async function runEval({ cases, catalog, projectRoot, outDir, policy, lang, model, effort, maxRetries = 3, concurrency = 3, log = () => {}, callModel }) {
-  const pipeline = createPipeline({ catalog, projectRoot, policy, lang, model, effort, maxRetries, callModel })
+export async function runEval({ cases, catalog, projectRoot, outDir, policy, lang, model, effort, maxRetries = 3, concurrency = 3, log = () => {}, callModel, baseline = false }) {
+  if (baseline) maxRetries = 0
+  const pipeline = createPipeline({ catalog, projectRoot, policy, lang, model, effort, maxRetries, callModel, baseline })
   const results = new Array(cases.length)
   const runCase = async i => {
     const c = cases[i]
@@ -25,7 +28,7 @@ export async function runEval({ cases, catalog, projectRoot, outDir, policy, lan
   const worker = async () => { while (next < cases.length) await runCase(next++) }
   await Promise.all(Array.from({ length: Math.max(0, Math.min(concurrency, cases.length - 1)) }, worker))
   await pipeline.dispose()
-  const summary = summarize(results, model)
+  const summary = summarize(results, model, baseline)
   fs.writeFileSync(path.join(outDir, 'results.json'), JSON.stringify({ summary, results }, null, 2))
   fs.writeFileSync(path.join(outDir, 'report.md'), renderReport(summary, results))
   return { summary, results }
@@ -63,7 +66,7 @@ function grade(c, r, files) {
   }
 }
 
-function summarize(results, model) {
+function summarize(results, model, baseline) {
   const n = results.length
   const pct = (k, list = results) => list.length ? Math.round(1000 * list.filter(r => r[k]).length / list.length) / 10 : null
   const gap = results.filter(r => r.kind === 'gap')
@@ -71,6 +74,7 @@ function summarize(results, model) {
   const withCode = results.filter(r => r.files.code)
   return {
     model: model || 'claude-opus-5-5',
+    ...(baseline ? { baseline: true } : {}),
     cases: n,
     firstAttemptCompliance: { pct: pct('firstAttemptCompliant'), count: results.filter(r => r.firstAttemptCompliant).length },
     complianceAfterRetries: { pct: pct('finalCompliant'), count: results.filter(r => r.finalCompliant).length },
@@ -88,7 +92,7 @@ function summarize(results, model) {
 function renderReport(s, results) {
   const yes = b => (b === null ? '–' : b ? 'yes' : '**no**')
   const lines = []
-  lines.push(`# Eval report (${s.model})`, '')
+  lines.push(`# Eval report (${s.model}${s.baseline ? ', baseline: no catalog, one attempt' : ''})`, '')
   lines.push(`- First-attempt compliance: **${s.firstAttemptCompliance.count}/${s.cases}** (${s.firstAttemptCompliance.pct}%)`)
   lines.push(`- Compliance after retries: **${s.complianceAfterRetries.count}/${s.cases}** (${s.complianceAfterRetries.pct}%)`)
   lines.push(`- Renders without errors: **${s.renders.count}/${s.renders.of}** screens with code (${s.renders.pct}%)`)
