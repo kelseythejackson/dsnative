@@ -1,7 +1,7 @@
 // The HTML adapter: web component libraries described by a Custom Elements Manifest (built with
 // Lit, Stencil or by hand). Screens are plain HTML fragments: the library's custom elements,
 // native content elements around them, and the library's utility classes.
-import { HTML_DEFAULTS, recognizesHtml, detectHtmlConfig } from './config.js'
+import { HTML_DEFAULTS, HTML_CONFIG_KEYS, recognizesHtml, detectHtmlConfig } from './config.js'
 import { extractHtmlCatalog } from './catalog.js'
 import { createHtmlValidator } from './validate.js'
 import { buildSystemPrompt, buildUserPrompt, buildFeedbackPrompt } from './prompt.js'
@@ -14,6 +14,9 @@ export default {
   langs: ['html'],
   defaultLang: 'html',
   configDefaults: HTML_DEFAULTS,
+  configKeys: HTML_CONFIG_KEYS,
+  /** Besides `target`, what a config must name before a catalog can be built. */
+  requiredConfig: ['manifest'],
 
   recognizes: recognizesHtml,
   detect: detectHtmlConfig,

@@ -1,6 +1,6 @@
 // The React adapter: everything dsnative does that depends on the design system being a React
 // library. The shared core (catalog builder, generation loop, studio, eval) calls only these.
-import { REACT_DEFAULTS, detectReactConfig } from './config.js'
+import { REACT_DEFAULTS, REACT_CONFIG_KEYS, detectReactConfig } from './config.js'
 import { extractReactCatalog } from './catalog.js'
 import { createValidator } from './validate/index.js'
 import { buildSystemPrompt, buildUserPrompt, buildFeedbackPrompt } from './prompt.js'
@@ -14,6 +14,7 @@ export default {
   langs: ['jsx', 'tsx'],
   defaultLang: 'jsx',
   configDefaults: REACT_DEFAULTS,
+  configKeys: REACT_CONFIG_KEYS,
 
   /** React is the fallback: it claims any target no other adapter recognized. */
   recognizes: () => true,

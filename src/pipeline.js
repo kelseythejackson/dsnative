@@ -7,11 +7,6 @@ import { generateScreen, anthropicCaller } from './generate/index.js'
 import { renderHeadless, checkRenderSetup, closeBrowser } from './render/headless.js'
 import { adapterForCatalog } from './adapters/index.js'
 
-export function loadCatalog(catalogPath) {
-  if (!fs.existsSync(catalogPath)) throw new Error(`No catalog at ${catalogPath}. Run: dsnative ingest <package-or-path>`)
-  return JSON.parse(fs.readFileSync(catalogPath, 'utf8'))
-}
-
 export function createPipeline({ catalog, projectRoot, policy, lang, model, effort, maxRetries, render = true, callModel, baseline = false }) {
   const adapter = adapterForCatalog(catalog)
   lang ||= adapter.defaultLang

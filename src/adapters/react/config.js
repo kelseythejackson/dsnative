@@ -32,6 +32,19 @@ export const REACT_DEFAULTS = {
   maxExamplesPerComponent: 6,
 }
 
+/** Config keys only React design systems have, with their types (see src/config-schema.js). */
+export const REACT_CONFIG_KEYS = {
+  typesFrom: 'string',
+  companionPackages: 'strings',
+  escapeHatchProps: 'strings',
+  polymorphicProps: 'strings',
+  polymorphicAllowedValues: 'strings',
+  allowStoryPolymorphicValues: 'boolean',
+  allowRawSizesOnSizeProps: 'boolean',
+  allowDynamicComponents: 'boolean',
+  allowStoryPropsOnOpenTypes: 'boolean',
+}
+
 /**
  * Detect a config for a target (npm package name, package directory or repo checkout).
  * projectRoot is where node_modules are resolved from.

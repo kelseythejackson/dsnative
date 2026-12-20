@@ -28,6 +28,17 @@ export const HTML_DEFAULTS = {
   maxExamplesPerComponent: 6,
 }
 
+/** Config keys only web component libraries have, with their types (see src/config-schema.js). */
+export const HTML_CONFIG_KEYS = {
+  manifest: 'string',
+  types: 'strings',
+  utilities: 'strings',
+  script: 'string',
+  escapeHatchAttributes: 'strings',
+  inlineSvgIcons: 'boolean',
+  allowedClasses: 'strings',
+}
+
 // Prose about how to work on the library, or specs that show what not to do, is not usage.
 const DOC_IGNORE = [...IGNORE, '**/CHANGELOG.md', '**/CLAUDE.md', '**/AGENTS.md', '**/*.spec.md', '**/.changeset/**', '**/.claude/**', '**/.github/**']
 

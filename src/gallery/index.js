@@ -14,6 +14,7 @@ import path from 'node:path'
 import { fontStyle } from '../fonts.js'
 import { fileURLToPath } from 'node:url'
 import { adapterForCatalog } from '../adapters/index.js'
+import { readCatalog } from '../catalog.js'
 import { licenseNotices } from './licenses.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -89,7 +90,7 @@ export async function buildGallery({ evalDirs, outDir, log = () => {} }) {
 
   for (const evalDir of evalDirs) {
     const { dir, catalogPath, projectRoot } = locateEval(evalDir)
-    const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'))
+    const catalog = readCatalog(catalogPath)
     const adapter = adapterForCatalog(catalog)
     if (!adapter.gallery) throw new Error(`The ${adapter.label} adapter cannot build gallery files.`)
     const { summary, results } = JSON.parse(fs.readFileSync(path.join(dir, 'results.json'), 'utf8'))
