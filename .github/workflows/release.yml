@@ -1,0 +1,79 @@
+name: Release
+
+# Publishes to npm when a version tag is pushed (git tag v0.1.0 && git push origin v0.1.0), after
+# the full CI run passes on the tagged commit. The package gets an npm provenance statement that
+# links it to this workflow run and commit, and the GitHub release gets the changelog's notes.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check the tag
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag, package.json and the changelog agree
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::Tag $TAG does not match package.json version $version. Bump the version in a pull request first."
+            exit 1
+          fi
+          heading=$(grep -m1 "^## \[$version\]" CHANGELOG.md || true)
+          if [ -z "$heading" ] || echo "$heading" | grep -qi unreleased; then
+            echo "::error::CHANGELOG.md needs a dated section for $version (a heading like '## [$version] - 2027-01-15')."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: The tagged commit is on main
+        run: |
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$GITHUB_REF_NAME points at a commit that is not on main."; exit 1; }
+
+  ci:
+    name: CI
+    needs: check
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: Publish to npm
+    needs: [check, ci]
+    runs-on: ubuntu-latest
+    # Create this environment in the repository settings to require an approval, or to keep
+    # NPM_TOKEN out of every other job. It is created as an open environment on first use.
+    environment: npm
+    permissions:
+      contents: write # the GitHub release
+      id-token: write # npm provenance, and trusted publishing
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      # Trusted publishing (no token) once it is set up for the package on npmjs.com; until
+      # then, the NPM_TOKEN secret. --ignore-scripts: nothing runs between checkout and upload.
+      - name: Publish
+        run: npm publish --provenance --access public --ignore-scripts
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: GitHub release with the changelog's notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          awk -v v="$VERSION" '/^## \[/ { if (found) exit; if (index($0, "## [" v "]") == 1) { found = 1; next } } found' CHANGELOG.md > notes.md
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag

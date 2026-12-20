@@ -1,0 +1,37 @@
+# Changelog
+
+Notable changes to dsnative. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and versions follow [Semantic Versioning](https://semver.org/). Until 1.0, a minor version may
+change the CLI, the config file or the catalog format.
+
+## [0.1.0] - Unreleased
+
+The first release. dsnative was called dsgen until December 2026; folders and config files made
+under that name still work.
+
+### Added
+
+- `dsnative ingest` builds a catalog of a design system: components, props and their values,
+  placement rules, examples and tokens. It reads React libraries (TypeScript declarations or
+  PropTypes, Storybook stories, docs) and web component libraries (a Custom Elements Manifest,
+  HTML examples in the docs, utility-class stylesheets), and writes a report beside the catalog.
+- `dsnative validate` checks screens against the catalog: unknown components, props and values,
+  raw HTML, styling escape hatches, hard-coded colors and sizes, placement, and, for React, a
+  type check against the library's own declarations. Exit code 2 when a screen fails.
+- `dsnative generate` asks Claude for a screen built only from the catalog, sends violations back
+  for up to three retries, renders the result in headless Chromium, and reports what the design
+  system is missing as gaps.
+- `dsnative eval` runs a set of cases and grades them; `--baseline` runs the same cases without
+  the catalog for comparison. Eval sets for Primer, Carbon, Polaris and Minnow are included.
+- `dsnative gallery` turns eval runs into a static site; `dsnative studio` and `dsnative run`
+  open a local web UI to generate, edit, re-check and preview screens.
+- Policy settings in `dsnative.config.json` (escape hatches, allowed HTML, polymorphic values,
+  per-component overrides).
+
+### Security
+
+- Screens render in headless Chromium with every network request refused, never in Node.
+- The bundler takes only imports the catalog allows.
+- The studio listens on loopback only, checks Host, Origin and fetch metadata, and needs a token
+  from the link the CLI prints. Previews run sandboxed with an opaque origin, also when opened in
+  a tab of their own.
