@@ -6,6 +6,7 @@ import { workspaceDir } from '../src/names.js'
 import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
 const catalog = JSON.parse(fs.readFileSync(process.argv[2] || path.join(workspaceDir(process.cwd()), 'catalog.json'), 'utf8'))
+/** @type {Record<string, any>} */
 const oracle = require('@primer/react/generated/components.json').components
 
 const ours = new Map()

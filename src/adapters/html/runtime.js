@@ -12,6 +12,7 @@ const cache = new WeakMap() // catalog -> Map(projectRoot -> Promise<runtime>)
 
 // Fonts and images referenced from the stylesheets are left out (every request from a rendered
 // page is refused anyway); system fonts stand in.
+/** @type {Record<string, import('esbuild').Loader>} */
 const ASSET_LOADERS = Object.fromEntries(['.woff', '.woff2', '.ttf', '.otf', '.eot', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.svg'].map(e => [e, 'empty']))
 
 /** buildRuntime(catalog, projectRoot) -> Promise<{ js, css, errors, ms }> */
@@ -40,6 +41,7 @@ async function build(runtime, projectRoot, { minify = false } = {}) {
   const errors = []
   const inputs = []
   // Published files keep licence comments and point to LICENSES.txt.
+  /** @type {import('esbuild').BuildOptions} */
   const publish = minify ? { legalComments: 'eof', metafile: true } : { legalComments: 'none' }
   let js = ''
   let css = ''

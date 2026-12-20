@@ -62,6 +62,9 @@ export function buildHtmlIndex(catalog) {
   }
 }
 
+/**
+ * @param {{ catalog?: import('../../types.js').Catalog, policy?: import('../../types.js').Policy }} [options]
+ */
 export function createHtmlValidator({ catalog, policy: override } = {}) {
   const index = buildHtmlIndex(catalog)
   const policy = resolveHtmlPolicy(catalog, override)

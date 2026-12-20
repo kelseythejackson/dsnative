@@ -18,7 +18,11 @@ function componentId(c, pkgName) {
   return c.importPath === pkgName ? c.name : `${c.importPath.slice(pkgName.length + 1)}/${c.name}`
 }
 
-export async function extractReactCatalog(config, { projectRoot = config.baseDir, log = () => {} } = {}) {
+/**
+ * @param {Record<string, any>} config
+ * @param {{ projectRoot?: string, log?: import('../../types.js').Log }} [options]
+ */
+export async function extractReactCatalog(config, { projectRoot = config.baseDir, log = _ => {} } = {}) {
   const resolved = resolvePackage(config.target, projectRoot)
   const typesPkg = config.typesFrom ? resolvePackage(config.typesFrom, projectRoot) : resolved
   const entries = findEntryPoints(typesPkg)
@@ -79,6 +83,10 @@ export async function extractReactCatalog(config, { projectRoot = config.baseDir
     byName.get(c.name).push(c)
   }
   const RANK = { stable: 0, experimental: 1, deprecated: 2 }
+  /**
+   * @param {string} qualified
+   * @param {{ file?: string }} [options]
+   */
   const lookup = (qualified, { file } = {}) => {
     const list = byName.get(qualified)
     if (!list) return null

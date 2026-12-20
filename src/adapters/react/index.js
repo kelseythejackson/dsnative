@@ -29,13 +29,21 @@ export default {
   /** React's console errors while rendering (bad nesting, missing keys): warnings worth a retry. */
   renderWarning: { rule: 'react-warning', label: 'React reported while rendering', retry: true },
 
-  /** What the studio's preview frame loads: body markup, one script and the bundled CSS. */
+  /**
+   * What the studio's preview frame loads: body markup, one script and the bundled CSS.
+   * @param {string} code
+   * @param {import('../../types.js').ScreenOptions} [options]
+   */
   async preview(code, { catalog, projectRoot, lang, providers } = {}) {
     const b = await bundleScreen(code, { catalog, projectRoot, lang, providers })
     return { body: '<div id="root"></div>', js: b.js, css: b.css, errors: b.errors }
   },
 
-  /** Files for a static gallery: one script with every screen (the library once) and its CSS. */
+  /**
+   * Files for a static gallery: one script with every screen (the library once) and its CSS.
+   * @param {any[]} screens
+   * @param {import('../../types.js').ScreenOptions} [options]
+   */
   async gallery(screens, { catalog, projectRoot, providers } = {}) {
     const b = await bundleScreenSet(screens, { catalog, projectRoot, providers })
     return {

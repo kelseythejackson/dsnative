@@ -53,6 +53,7 @@ function attributeSignature(p, sets, desc = sentences(p.description, 1, 110)) {
  * by a few dozen of 600 names) is written as that set plus and without the difference.
  */
 export function valueSetLines(sets) {
+  /** @type {{ name: string, list: string, values: string[], via?: boolean }[]} */
   const parsed = [...sets].map(([list, name]) => ({ name, list, values: list.split(' | ') }))
   const lines = []
   for (const [i, s] of parsed.entries()) {
@@ -211,6 +212,10 @@ function rootId(c, catalog) {
   return cur.id
 }
 
+/**
+ * @param {import('../../types.js').Catalog} catalog
+ * @param {import('../../types.js').PromptOptions} [options]
+ */
 export function buildSystemPrompt(catalog, { policy: override } = {}) {
   const policy = resolveHtmlPolicy(catalog, override)
   const ds = catalog.designSystem

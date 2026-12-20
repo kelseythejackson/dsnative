@@ -15,13 +15,15 @@ import { SCHEMA_VERSION } from '../catalog.js'
  * kind 'docs'; every other kind is a story. Each example lists its elements as
  * { qualified (component id), name, intrinsic, parent, ancestors, props: [{ name, value, known,
  * spread }] }, which is all the steps below need.
+ * @param {Record<string, any>} config
+ * @param {{ projectRoot?: string, log?: import('../types.js').Log }} [options]
  */
-export async function buildCatalog(config, { projectRoot = config.baseDir, log = () => {} } = {}) {
+export async function buildCatalog(config, { projectRoot = config.baseDir, log = _ => {} } = {}) {
   const t0 = Date.now()
   const adapter = adapterForConfig(config)
-  const { designSystem, policy, components, hooks = [], companions = {}, attributeSets = {}, examples, stats = {}, diagnostics = [], extras = {} } =
+  const { designSystem, policy, components, hooks = [], companions = {}, attributeSets = {}, examples, stats = /** @type {Record<string, number>} */ ({}), diagnostics = [], extras = {} } =
     await adapter.extractCatalog(config, { projectRoot, log })
-  const compById = new Map(components.map(c => [c.id, c]))
+  const compById = new Map(components.map(c => /** @type {[string, any]} */ ([c.id, c])))
 
   // Examples that use a component dsnative will not generate (deprecated, provider) are off-system.
   for (const ex of examples) {
@@ -36,7 +38,7 @@ export async function buildCatalog(config, { projectRoot = config.baseDir, log =
   }
 
   // 4. Usage statistics and composition rules from examples
-  const usage = new Map(components.map(c => [c.id, { stories: 0, cleanStories: 0, propValues: {}, propPresence: {}, parents: {}, children: {}, ancestorsOk: 0, occurrences: 0 }]))
+  const usage = new Map(components.map(c => /** @type {[string, any]} */ ([c.id, { stories: 0, cleanStories: 0, propValues: {}, propPresence: {}, parents: {}, children: {}, ancestorsOk: 0, occurrences: 0 }])))
   const unknownProps = new Map() // id -> Map(prop -> count)
   const valueMismatches = []
   const attrSetOf = c => (c.inheritedPropsSet ? new Set(attributeSets[c.inheritedPropsSet]) : new Set())
@@ -85,7 +87,7 @@ export async function buildCatalog(config, { projectRoot = config.baseDir, log =
   }
 
   // Pick a few representative examples per component: clean, focused, varied, short.
-  const exampleById = new Map(examples.map(e => [e.id, e]))
+  const exampleById = new Map(examples.map(e => /** @type {[string, any]} */ ([e.id, e])))
   for (const c of components) {
     const u = usage.get(c.id)
     const candidates = examples.filter(e => e.components.includes(c.id) && e.kind !== 'dev')

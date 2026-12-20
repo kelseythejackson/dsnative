@@ -3,14 +3,23 @@
 import { parse } from '@babel/parser'
 import _traverse from '@babel/traverse'
 
-const traverse = _traverse.default || _traverse
+// CommonJS from ESM: the function is the module itself or its default, depending on the build.
+const traverse = /** @type {any} */ (_traverse).default || _traverse
+
+/**
+ * The name in an import or export specifier: an Identifier, or a StringLiteral for
+ * `export { x as "a-b" }`.
+ * @param {any} node
+ * @returns {string}
+ */
+export const moduleName = node => node.type === 'StringLiteral' ? node.value : node.name
 
 export function parseCode(code, filename = 'snippet.tsx') {
   return parse(code, {
     sourceType: 'module',
     sourceFilename: filename,
     errorRecovery: true,
-    plugins: ['typescript', 'jsx', 'decorators-legacy', 'classProperties', 'topLevelAwait'],
+    plugins: ['typescript', 'jsx', 'decorators-legacy'],
   })
 }
 
@@ -66,7 +75,7 @@ export function collectImports(ast) {
       if (s.importKind === 'type') continue
       if (s.type === 'ImportDefaultSpecifier') imports.set(s.local.name, { source: stmt.source.value, imported: 'default' })
       else if (s.type === 'ImportNamespaceSpecifier') imports.set(s.local.name, { source: stmt.source.value, imported: '*' })
-      else imports.set(s.local.name, { source: stmt.source.value, imported: s.imported.name || s.imported.value })
+      else imports.set(s.local.name, { source: stmt.source.value, imported: moduleName(s.imported) })
     }
   }
   return imports

@@ -63,7 +63,11 @@ function runtimeAssets(pkgDir, pkg, projectRoot, cssFiles, configured) {
   return { script: script ? rel(script) : null, module, styles: cssFiles.map(rel) }
 }
 
-export async function extractHtmlCatalog(config, { projectRoot = config.baseDir, log = () => {} } = {}) {
+/**
+ * @param {Record<string, any>} config
+ * @param {{ projectRoot?: string, log?: import('../../types.js').Log }} [options]
+ */
+export async function extractHtmlCatalog(config, { projectRoot = config.baseDir, log = _ => {} } = {}) {
   const abs = p => (path.isAbsolute(p) ? p : path.join(config.baseDir, p))
   const resolved = resolvePackage(config.target, projectRoot)
   const { pkgDir, pkg } = resolved

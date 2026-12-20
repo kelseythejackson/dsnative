@@ -2,7 +2,6 @@
 // TypeScript declarations using the TypeScript compiler. Nothing here knows about any
 // particular library: components are found by asking the type checker whether an
 // export is a valid JSX element constructor, and props come from React.ComponentProps.
-import fs from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript'
 
@@ -193,7 +192,7 @@ function typeText(checker, sym, type) {
     const t = decl.type.getText().replace(/\s+/g, ' ').trim()
     if (t.length <= MAX_TYPE_TEXT) return t
   }
-  let t = checker.typeToString(type, undefined, ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.UseAliasDefinitionsOutsideCurrentScope)
+  let t = checker.typeToString(type, undefined, ts.TypeFormatFlags.NoTruncation | ts.TypeFormatFlags.UseAliasDefinedOutsideCurrentScope)
   if (t.length > MAX_TYPE_TEXT) t = t.slice(0, MAX_TYPE_TEXT) + '…'
   return t
 }
@@ -265,7 +264,7 @@ function readProps(checker, propsType, location) {
     if (tags.deprecated) prop.deprecated = tags.deprecated === true ? true : String(tags.deprecated)
     own.push(prop)
   }
-  own.sort((a, b) => (b.required - a.required) || a.name.localeCompare(b.name))
+  own.sort((a, b) => (Number(b.required) - Number(a.required)) || a.name.localeCompare(b.name))
   inherited.sort()
   const indexSignature = members.some(m => checker.getIndexInfosOfType(m).some(ii => ii.keyType.flags & ts.TypeFlags.String))
   return { own, inherited, indexSignature }
@@ -298,7 +297,7 @@ function mergeClasses(classes) {
 
 /**
  * Extract components from declaration files.
- * @returns {{components: object[], hooks: object[], diagnostics: string[]}}
+ * @returns {{components: object[], hooks: object[], diagnostics: string[], htmlGlobal?: string[]}}
  */
 export function extractComponents({ pkgDir, entries }) {
   const diagnostics = []

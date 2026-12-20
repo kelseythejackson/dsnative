@@ -118,6 +118,10 @@ function pickExample(c, catalog) {
   return null
 }
 
+/**
+ * @param {import('../../types.js').Catalog} catalog
+ * @param {import('../../types.js').PromptOptions} [options]
+ */
 export function buildSystemPrompt(catalog, { policy: policyOverride, lang = 'jsx' } = {}) {
   const policy = resolvePolicy(catalog, policyOverride)
   const ds = catalog.designSystem

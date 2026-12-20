@@ -21,7 +21,7 @@ export function readCatalog(catalogPath) {
   const rebuild = 'Run: dsnative ingest <package-or-path>'
   if (!fs.existsSync(catalogPath)) throw new Error(`No catalog at ${shownPath(catalogPath)}. ${rebuild}`)
   let catalog
-  try { catalog = readJsonFile(catalogPath) } catch (e) { throw new Error(`${e.message}\nThe catalog is a generated file; rebuild it. ${rebuild}`) }
+  try { catalog = readJsonFile(catalogPath) } catch (e) { throw new Error(`${e.message}\nThe catalog is a generated file; rebuild it. ${rebuild}`, { cause: e }) }
   const problem = catalogProblem(catalog)
   if (problem) throw new Error(`${shownPath(catalogPath)} ${problem}. ${rebuild}`)
   return catalog

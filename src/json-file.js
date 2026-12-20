@@ -11,6 +11,6 @@ export function shownPath(file) {
 export function readJsonFile(file) {
   const text = fs.readFileSync(file, 'utf8')
   try { return JSON.parse(text) } catch (e) {
-    throw new Error(`${shownPath(file)} is not valid JSON: ${e.message}`)
+    throw new Error(`${shownPath(file)} is not valid JSON: ${e.message}`, { cause: e })
   }
 }

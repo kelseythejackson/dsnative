@@ -28,6 +28,11 @@ under that name still work.
 - Policy settings in `dsnative.config.json` (escape hatches, allowed HTML, polymorphic values,
   per-component overrides).
 
+### Fixed
+
+- Prop types read from TypeScript declarations asked for type aliases with a misspelled flag, so
+  the setting never applied. It is spelled correctly now; Primer's catalog comes out the same.
+
 ### Security
 
 - Screens render in headless Chromium with every network request refused, never in Node.

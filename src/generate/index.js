@@ -86,7 +86,7 @@ const addUsage = (a, u) => ({
  */
 export async function generateScreen({
   description, catalog, validator, model = DEFAULT_MODEL, effort = 'medium', lang = 'jsx',
-  maxRetries = 3, callModel = anthropicCaller(), policy, system, onEvent = () => {},
+  maxRetries = 3, callModel = anthropicCaller(), policy, system, onEvent = _ => {},
   renderCheck = null, signal,
 }) {
   const t0 = Date.now()
@@ -96,6 +96,7 @@ export async function generateScreen({
   const renderWarning = adapter.renderWarning || DEFAULT_RENDER_WARNING
   const RETRY_WARNINGS = new Set(['usually-set-prop', ...(renderWarning.retry ? [renderWarning.rule] : [])])
   system ||= buildSystemPrompt(catalog, { policy, lang })
+  /** @type {{ role: string, content: any }[]} */
   const messages = [{ role: 'user', content: [{ type: 'text', text: buildUserPrompt(description, { lang }) }] }]
   let usage = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
   const attempts = []
@@ -157,6 +158,9 @@ export async function generateScreen({
   }
   return finish({})
 
+  /**
+   * @param {{ error?: string, stopped?: boolean, environment?: boolean }} outcome
+   */
   function finish({ error, stopped, environment }) {
     const v = last?.validation
     return {

@@ -4,6 +4,10 @@
 // did not know the library, not that it was never told the rule.
 import { resolvePolicy } from './validate/rules.js'
 
+/**
+ * @param {import('../../types.js').Catalog} catalog
+ * @param {import('../../types.js').PromptOptions} [options]
+ */
 export function buildBaselinePrompt(catalog, { policy: policyOverride, lang = 'jsx' } = {}) {
   const policy = resolvePolicy(catalog, policyOverride)
   const ds = catalog.designSystem
