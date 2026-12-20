@@ -2,7 +2,7 @@
 // design system. Input is a single generated module (JSX or TSX source).
 import { closest } from '../../../validate/closest.js'
 export { closest }
-import { parseCode, traverse, jsxName, literalValue, collectImports } from '../ingest/jsx-analysis.js'
+import { parseCode, traverse, jsxName, literalValue, collectImports, moduleName } from '../ingest/jsx-analysis.js'
 
 // React APIs generated screens may use. Anything else from 'react' (createElement,
 // cloneElement, ...) could build UI the JSX checks never see.
@@ -282,6 +282,12 @@ export function resolvePolicy(catalog, override = {}) {
   return policy
 }
 
+/**
+ * @param {string} code
+ * @param {any} index
+ * @param {{ requireDefaultExport?: boolean, policy?: import('../../../types.js').Policy, computedValueLines?: any }} options
+ * @param {any} out
+ */
 function runStatic(code, index, { requireDefaultExport = true, policy: policyOverride, computedValueLines: lineSink } = {}, out) {
   const { catalog } = index
   const policy = resolvePolicy(catalog, policyOverride)
@@ -324,7 +330,7 @@ function runStatic(code, index, { requireDefaultExport = true, policy: policyOve
       for (const s of stmt.specifiers) {
         if (s.type !== 'ImportSpecifier') { reactBindings.add(s.local.name); continue }
         if (s.importKind === 'type') continue
-        const name = s.imported.name || s.imported.value
+        const name = moduleName(s.imported)
         if (!REACT_VALUES.has(name) && !REACT_TYPES.has(name)) {
           add({ rule: 'disallowed-react-api', message: `'${name}' from react is not allowed; render UI with JSX using catalog components.` }, s)
         }
@@ -336,7 +342,7 @@ function runStatic(code, index, { requireDefaultExport = true, policy: policyOve
       for (const s of stmt.specifiers) {
         if (s.type !== 'ImportSpecifier') continue // namespace/default resolved at use sites
         if (s.importKind === 'type') continue
-        const name = s.imported.name || s.imported.value
+        const name = moduleName(s.imported)
         const hit = exp?.get(name)
         if (!hit) {
           flaggedLocals.add(s.local.name)
@@ -363,7 +369,7 @@ function runStatic(code, index, { requireDefaultExport = true, policy: policyOve
       const names = index.companions.get(comp)
       for (const s of stmt.specifiers) {
         if (s.type !== 'ImportSpecifier' || s.importKind === 'type') continue
-        const name = s.imported.name || s.imported.value
+        const name = moduleName(s.imported)
         if (!names.has(name)) {
           flaggedLocals.add(s.local.name)
           const sugg = closest(name, [...names])
@@ -386,7 +392,7 @@ function runStatic(code, index, { requireDefaultExport = true, policy: policyOve
     },
     ExportDefaultDeclaration() { hasDefaultExport = true },
     ExportNamedDeclaration(path) {
-      if (path.node.specifiers.some(s => (s.exported.name || s.exported.value) === 'default')) hasDefaultExport = true
+      if (path.node.specifiers.some(s => moduleName(s.exported) === 'default')) hasDefaultExport = true
     },
     ImportExpression(path) { add({ rule: 'import-not-in-catalog', message: 'Dynamic import() is not allowed.' }, path.node) },
     CallExpression(path) {

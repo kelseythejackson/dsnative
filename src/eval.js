@@ -10,7 +10,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createPipeline, writeResult } from './pipeline.js'
 
-export async function runEval({ cases, catalog, projectRoot, outDir, policy, lang, model, effort, maxRetries = 3, concurrency = 3, log = () => {}, callModel, baseline = false }) {
+/**
+ * @param {import('./types.js').PipelineOptions & { cases: any[], outDir: string, concurrency?: number, log?: import('./types.js').Log }} options
+ */
+export async function runEval({ cases, catalog, projectRoot, outDir, policy, lang, model, effort, maxRetries = 3, concurrency = 3, log = _ => {}, callModel, baseline = false }) {
   if (baseline) maxRetries = 0
   const pipeline = createPipeline({ catalog, projectRoot, policy, lang, model, effort, maxRetries, callModel, baseline })
   const results = new Array(cases.length)

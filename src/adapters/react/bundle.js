@@ -68,6 +68,8 @@ window.__dsnative.mounted = true
  * Returns { js, css, errors }. `platform`: 'browser'. `cssMode`: 'bundle' keeps the CSS,
  * 'empty' drops it (headless check). `environment` is true when a package could not be found:
  * a setup problem, since the screen's own imports are limited to the catalog's.
+ * @param {string} code
+ * @param {import('../../types.js').ScreenOptions & { cssMode?: string, minify?: boolean }} [options]
  */
 export async function bundleScreen(code, { catalog, projectRoot = process.cwd(), lang = 'jsx', providers, cssMode = 'bundle', minify = false } = {}) {
   const provs = pickProviders(catalog, providers)
@@ -119,6 +121,8 @@ export async function bundleScreen(code, { catalog, projectRoot = process.cwd(),
  * <html data-screen="id">. Minified, production React. Returns { js, css, errors, inputs, failed } where
  * `inputs` are the files bundled (for licence notices) and
  * `failed` maps the ids of screens that did not build to their errors; they are left out.
+ * @param {any[]} screens
+ * @param {import('../../types.js').ScreenOptions} [options]
  */
 export async function bundleScreenSet(screens, { catalog, projectRoot = process.cwd(), providers } = {}) {
   const provs = pickProviders(catalog, providers)

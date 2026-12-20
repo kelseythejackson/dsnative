@@ -107,7 +107,7 @@ export async function renderInBrowser({ body = '<div id="root"></div>', headScri
       return page.evaluate(id => {
         const root = document.getElementById(id)
         return {
-          reported: (window.__dsnative && window.__dsnative.errors) || [],
+          reported: /** @type {any} */ (window).__dsnative?.errors || [],
           htmlLength: root ? root.innerHTML.length : 0,
           text: (root ? root.textContent || '' : '').replace(/\s+/g, ' ').trim(),
         }
@@ -139,8 +139,9 @@ export async function renderInBrowser({ body = '<div id="root"></div>', headScri
  * probeInBrowser({ scripts, evaluate, arg, timeoutMs }) -> { result, errors, warnings, ms }
  * Runs `scripts` on a blank page, then `evaluate(arg)` in the page, with the same isolation as a
  * render. For checks on a design system itself rather than on a screen.
+ * @param {{ scripts?: string[], evaluate: (arg: any) => any, arg?: any, timeoutMs?: number }} options
  */
-export async function probeInBrowser({ scripts = [], evaluate, arg, timeoutMs = 10_000 } = {}) {
+export async function probeInBrowser({ scripts = [], evaluate, arg, timeoutMs = 10_000 }) {
   const t0 = Date.now()
   active++
   const errors = []

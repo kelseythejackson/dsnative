@@ -52,6 +52,7 @@ export const REACT_CONFIG_KEYS = {
 export function detectReactConfig(target, projectRoot = process.cwd()) {
   const notes = []
   const resolved = resolvePackage(target, projectRoot)
+  /** @type {Record<string, any>} */
   const cfg = { target, framework: 'react', ...REACT_DEFAULTS }
 
   // Declarations: a repo checkout often has no built types. Fall back to the installed

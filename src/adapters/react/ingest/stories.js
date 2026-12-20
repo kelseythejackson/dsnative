@@ -107,10 +107,9 @@ function storiesFromFile({ file, rel, code, ast, lookup, classifySource, escapeH
   const out = []
   for (const exp of exportsList) {
     if (!exp.path?.node) continue
-    let node = exp.path.node
+    let node
     let renderPath = null
     let args = { ...(meta.args || {}) }
-    let synthesized = null
 
     const unwrap = p => { while (p.node && (p.node.type === 'TSAsExpression' || p.node.type === 'TSSatisfiesExpression')) p = p.get('expression'); return p }
     let ep = unwrap(exp.path)
@@ -148,7 +147,7 @@ function storiesFromFile({ file, rel, code, ast, lookup, classifySource, escapeH
         } catch { /* keep template analysis */ }
       }
     } else if (meta.component && Object.keys(args).length) {
-      synthesized = synthesizeFromArgs(meta.component, args)
+      const synthesized = synthesizeFromArgs(meta.component, args)
       snippet = synthesized
       const sub = parseCode(`const X = ${synthesized}`)
       analysis = analyzeJsx(sub, resolve, { escapeHatchProps })
@@ -246,7 +245,7 @@ function inlineArgs(code, renderPath, args) {
 }
 
 /** Extract ```jsx/tsx code blocks from Markdown/MDX files. */
-export function extractDocs({ files, lookup, classifySource, escapeHatchProps = [], baseDir, catalogNames }) {
+export function extractDocs({ files, lookup, classifySource, escapeHatchProps = [], baseDir }) {
   const docs = []
   for (const file of files) {
     const text = fs.readFileSync(file, 'utf8')

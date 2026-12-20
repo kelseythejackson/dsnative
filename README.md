@@ -64,6 +64,8 @@ npm run ingest:primer     # writes .dsnative/catalog.json and .dsnative/catalog.
 npm run verify:primer     # compare against Primer's own docs metadata
 npm run verify:stories    # run the validator over Primer's own stories
 npm test
+npm run lint              # ESLint
+npm run typecheck         # TypeScript over the JavaScript (JSDoc types, src/types.js)
 
 node bin/dsnative.js validate screen.jsx   # exit code 2 when there are errors
 ```

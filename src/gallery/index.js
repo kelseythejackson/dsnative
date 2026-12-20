@@ -80,7 +80,7 @@ const issuesOf = violations => (violations || []).filter(v => v.severity !== 'in
  * buildGallery({ evalDirs, outDir, log }) -> { outDir, systems: [{ slug, name, cases, failed }] }
  * Replaces outDir's index.html, frames/ and assets/; leaves anything else in it alone.
  */
-export async function buildGallery({ evalDirs, outDir, log = () => {} }) {
+export async function buildGallery({ evalDirs, outDir, log = _ => {} }) {
   if (!evalDirs?.length) throw new Error('Pass at least one eval folder.')
   const out = path.resolve(outDir)
   fs.mkdirSync(out, { recursive: true })

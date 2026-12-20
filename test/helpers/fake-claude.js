@@ -28,8 +28,8 @@ export async function startFakeClaude(reply) {
       stream(res, body, out)
     })
   })
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
-  const url = `http://127.0.0.1:${server.address().port}`
+  await new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(undefined)))
+  const url = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('ANTHROPIC_')))
   Object.assign(env, { ANTHROPIC_BASE_URL: url, ANTHROPIC_API_KEY: 'test-key' })
   return { url, requests, env, close: () => new Promise(resolve => server.close(resolve)) }

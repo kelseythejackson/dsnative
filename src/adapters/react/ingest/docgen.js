@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import fg from 'fast-glob'
 import { parse as docgenParse, builtinResolvers } from 'react-docgen'
-import { parseCode, traverse } from './jsx-analysis.js'
+import { parseCode, traverse, moduleName } from './jsx-analysis.js'
 
 function stripQuotes(v) { return typeof v === 'string' ? v.replace(/^['"`]|['"`]$/g, '') : v }
 
@@ -60,9 +60,10 @@ function exportedNames(entryFile, seen = new Set()) {
   }
   for (const stmt of ast.program.body) {
     if (stmt.type === 'ExportNamedDeclaration') {
-      if (stmt.declaration?.declarations) for (const d of stmt.declaration.declarations) if (d.id.name) names.add(d.id.name)
-      if (stmt.declaration?.id) names.add(stmt.declaration.id.name)
-      for (const s of stmt.specifiers || []) names.add(s.exported.name || s.exported.value)
+      const decl = /** @type {any} */ (stmt.declaration)
+      if (decl?.declarations) for (const d of decl.declarations) if (d.id.name) names.add(d.id.name)
+      if (decl?.id) names.add(decl.id.name)
+      for (const s of stmt.specifiers || []) names.add(moduleName(s.exported))
     }
     if (stmt.type === 'ExportAllDeclaration' && stmt.source.value.startsWith('.')) {
       for (const n of exportedNames(resolveRel(stmt.source.value), seen)) names.add(n)

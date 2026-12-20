@@ -7,6 +7,9 @@ import { generateScreen, anthropicCaller } from './generate/index.js'
 import { renderHeadless, checkRenderSetup, closeBrowser } from './render/headless.js'
 import { adapterForCatalog } from './adapters/index.js'
 
+/**
+ * @param {import('./types.js').PipelineOptions} options
+ */
 export function createPipeline({ catalog, projectRoot, policy, lang, model, effort, maxRetries, render = true, callModel, baseline = false }) {
   const adapter = adapterForCatalog(catalog)
   lang ||= adapter.defaultLang
@@ -23,7 +26,11 @@ export function createPipeline({ catalog, projectRoot, policy, lang, model, effo
   return {
     system,
     lang,
-    /** Throws an EnvironmentError, before any model call, when screens can't be rendered here. */
+    /**
+     * Throws an EnvironmentError, before any model call, when screens can't be rendered here.
+     * @param {string} description
+     * @param {{ onEvent?: (event: any) => void, signal?: AbortSignal }} [options]
+     */
     async run(description, { onEvent, signal } = {}) {
       if (render) await checkSetup()
       const renderCheck = render ? code => renderHeadless(code, renderOpts) : null

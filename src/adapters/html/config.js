@@ -75,6 +75,7 @@ export function detectHtmlConfig(target, projectRoot = process.cwd()) {
   const { pkgDir, pkg } = resolved
   const rel = f => path.relative(projectRoot, f) || '.'
   const manifest = findManifest(pkgDir, pkg)
+  /** @type {Record<string, any>} */
   const cfg = { target, framework: 'html', ...HTML_DEFAULTS, manifest: rel(manifest) }
   notes.push(`Custom Elements Manifest: ${rel(manifest)}.`)
 

@@ -13,7 +13,10 @@ import { fontStyle } from '../fonts.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 
-export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400, model, effort = 'medium', maxRetries = 3, callModel, maxPreviews = 20, log = () => {} }) {
+/**
+ * @param {import('../types.js').PipelineOptions & { outDir: string, port?: number, maxPreviews?: number, log?: import('../types.js').Log }} options
+ */
+export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400, model, effort = 'medium', maxRetries = 3, callModel, maxPreviews = 20, log = _ => {} }) {
   const screensDir = path.join(outDir, 'screens')
   const evalRoot = path.join(outDir, 'eval')
   const pipelines = {}
@@ -115,7 +118,7 @@ export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400,
   //   sends "null" and is refused too);
   // - a POST must be JSON, which a cross-site form or no-cors request cannot send.
   const allowedOrigins = () => {
-    const port = server.address().port
+    const port = boundPort()
     return { hosts: new Set([`localhost:${port}`, `127.0.0.1:${port}`, `[::1]:${port}`]), origins: new Set([`http://localhost:${port}`, `http://127.0.0.1:${port}`, `http://[::1]:${port}`]) }
   }
   // The preview's own script and stylesheet are the exception to the cross-site rule: the
@@ -132,6 +135,7 @@ export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400,
     return null
   }
 
+  const boundPort = () => /** @type {import('node:net').AddressInfo} */ (server.address()).port
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost')
     const refusal = refuse(req, url)
@@ -233,7 +237,7 @@ export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400,
 
   return new Promise((resolve, reject) => {
     server.on('error', reject)
-    server.listen(port, '127.0.0.1', () => resolve({ url: `http://localhost:${server.address().port}`, token, openUrl: `http://localhost:${server.address().port}/?token=${token}`, close: async () => { server.close(); validator.dispose(); await Promise.all(Object.values(pipelines).map(p => p.dispose())); await closeBrowser() } }))
+    server.listen(port, '127.0.0.1', () => resolve({ url: `http://localhost:${boundPort()}`, token, openUrl: `http://localhost:${boundPort()}/?token=${token}`, close: async () => { server.close(); validator.dispose(); await Promise.all(Object.values(pipelines).map(p => p.dispose())); await closeBrowser() } }))
   })
 }
 

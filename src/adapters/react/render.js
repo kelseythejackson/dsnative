@@ -4,6 +4,10 @@ import { bundleScreen } from './bundle.js'
 import { renderInBrowser } from '../../render/browser.js'
 import { environmentFailure } from '../../environment.js'
 
+/**
+ * @param {string} code
+ * @param {import('../../types.js').ScreenOptions} [options]
+ */
 export async function renderReactScreen(code, { catalog, projectRoot = process.cwd(), lang = 'jsx', providers, waitMs, timeoutMs } = {}) {
   const startedAt = Date.now()
   const bundle = await bundleScreen(code, { catalog, projectRoot, lang, providers, cssMode: 'empty' })
@@ -16,6 +20,7 @@ export async function renderReactScreen(code, { catalog, projectRoot = process.c
  * Setup problems that would fail every screen: bundles an empty screen that imports the design
  * system's main entry point, so React, the providers and the library must all resolve.
  * -> [message]
+ * @param {import('../../types.js').ScreenOptions} [options]
  */
 export async function checkReactSetup({ catalog, projectRoot = process.cwd(), lang, providers } = {}) {
   const counts = new Map()

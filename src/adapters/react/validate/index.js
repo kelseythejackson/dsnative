@@ -11,6 +11,7 @@ export { buildIndex, checkStatic, resolvePolicy, POLICY_DEFAULTS }
  * createValidator({catalog, projectRoot, typecheck}) -> { validate(code), dispose() }
  * validate returns { ok, errors, warnings, infos, violations }.
  * ok means no errors; warnings and infos never block.
+ * @param {{ catalog?: import('../../../types.js').Catalog, projectRoot?: string, typecheck?: boolean, requireDefaultExport?: boolean, policy?: import('../../../types.js').Policy, lang?: string }} [options]
  */
 export function createValidator({ catalog, projectRoot = process.cwd(), typecheck = true, requireDefaultExport = true, policy, lang: defaultLang = 'jsx' } = {}) {
   const index = buildIndex(catalog)

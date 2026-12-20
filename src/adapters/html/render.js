@@ -29,6 +29,10 @@ export function screenBody(code, css) {
 /** An ES module library runs once the page is parsed, as its module script would. */
 const deferred = catalog => !!catalog?.designSystem?.runtime?.module
 
+/**
+ * @param {string} code
+ * @param {import('../../types.js').ScreenOptions} [options]
+ */
 export async function renderHtmlScreen(code, { catalog, projectRoot = process.cwd(), waitMs, timeoutMs } = {}) {
   const startedAt = Date.now()
   const runtime = await buildRuntime(catalog, projectRoot)
@@ -37,12 +41,19 @@ export async function renderHtmlScreen(code, { catalog, projectRoot = process.cw
   return renderInBrowser({ body: screenBody(code, PAGE_CSS + runtime.css), headScripts: [{ content: runtime.js, defer: deferred(catalog) }], scripts: [CHECK_UNDEFINED], rootId: 'root', waitMs, timeoutMs, startedAt })
 }
 
-/** Setup problems that would fail every screen: the library's script or styles don't build. -> [message] */
+/**
+ * Setup problems that would fail every screen: the library's script or styles don't build. -> [message]
+ * @param {import('../../types.js').ScreenOptions} [options]
+ */
 export async function checkHtmlSetup({ catalog, projectRoot = process.cwd() } = {}) {
   return (await buildRuntime(catalog, projectRoot)).errors.map(e => e.message)
 }
 
-/** What the studio's preview frame loads: the fragment as the body, the library's script and CSS. */
+/**
+ * What the studio's preview frame loads: the fragment as the body, the library's script and CSS.
+ * @param {string} code
+ * @param {import('../../types.js').ScreenOptions} [options]
+ */
 export async function previewHtmlScreen(code, { catalog, projectRoot = process.cwd() } = {}) {
   const runtime = await buildRuntime(catalog, projectRoot)
   return { body: code, js: runtime.js, css: PAGE_CSS + runtime.css, errors: runtime.errors, scriptInHead: true, scriptDefer: deferred(catalog) }
@@ -51,6 +62,8 @@ export async function previewHtmlScreen(code, { catalog, projectRoot = process.c
 /**
  * Files for a static gallery: the library's script and stylesheets once, and each screen's
  * fragment as its frame's body. HTML always "builds", so nothing is left out.
+ * @param {any[]} screens
+ * @param {import('../../types.js').ScreenOptions} [options]
  */
 export async function galleryHtmlScreens(screens, { catalog, projectRoot = process.cwd() } = {}) {
   const runtime = await buildRuntimeMinified(catalog, projectRoot)

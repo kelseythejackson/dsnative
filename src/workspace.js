@@ -66,7 +66,7 @@ export function writeDetectedConfig({ configPath, detected, previous, projectRoo
  * ensureWorkspace({ target, cwd, outDir, configPath, force, log })
  * -> { catalog, catalogPath, policy, projectRoot, rebuilt }
  */
-export async function ensureWorkspace({ target, cwd = process.cwd(), outDir = workspaceDir(cwd), configPath = configFile(cwd), force = false, log = () => {} }) {
+export async function ensureWorkspace({ target, cwd = process.cwd(), outDir = workspaceDir(cwd), configPath = configFile(cwd), force = false, log = _ => {} }) {
   const projectRoot = path.dirname(configPath)
   let raw = fs.existsSync(configPath) ? readJsonFile(configPath) : null
   if (!raw || (target && !sameTarget(raw.target, target, projectRoot)) || force) {
