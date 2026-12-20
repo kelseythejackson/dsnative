@@ -49,3 +49,20 @@ test('ingest re-detects when the target changes, and keeps policy edits for the 
     await closeBrowser()
   }
 })
+
+test('ingest with --config in another folder: paths are written relative to the config, and read back', () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dsnative-cli-')))
+  try {
+    // The design system sits beside the project; the config goes in a subfolder.
+    fs.cpSync(wc, path.join(dir, 'libs/wc-ds'), { recursive: true })
+    fs.mkdirSync(path.join(dir, 'app'))
+    const out = execFileSync(process.execPath, [bin, 'ingest', '../libs/wc-ds', '--config=settings/wc.json', '--out=settings/ws'], { cwd: path.join(dir, 'app'), encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+    assert.match(out, /Catalog: \d+ usable components/)
+    const config = JSON.parse(fs.readFileSync(path.join(dir, 'app/settings/wc.json'), 'utf8'))
+    assert.equal(config.target, '../../libs/wc-ds')
+    assert.equal(config.manifest, '../../libs/wc-ds/custom-elements.json')
+    // The same target given again, from another folder, is recognised as the same one.
+    const again = execFileSync(process.execPath, [bin, 'ingest', 'libs/wc-ds', '--config=app/settings/wc.json', '--out=app/settings/ws'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+    assert.match(again, /Using existing app\/settings\/wc\.json/)
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
+})

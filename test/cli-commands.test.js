@@ -199,6 +199,7 @@ test('eval: grades every case, writes results.json and report.md, and runs only 
   assert.match(r.stdout, /Running 2 cases → \.dsnative\/eval\/[\dT-]+/)
   assert.match(r.stdout, /save: valid after 1, render ok/)
   assert.match(r.stdout, /booking: valid after 1, render ok, gap named/)
+  assert.match(r.stdout, /PASSED: 2 of 2 cases\n/)
 
   const evalDir = path.join(dir, r.stdout.match(/→ (\S+)/)[1])
   const { summary, results } = JSON.parse(fs.readFileSync(path.join(evalDir, 'results.json'), 'utf8'))
@@ -212,7 +213,9 @@ test('eval --baseline: one attempt per case, without the catalog in the prompt',
   fresh()
   replies = () => ({ code: BAD })
   const r = await cli('eval', 'cases.json', '--only=save', '--baseline')
-  assert.equal(r.code, 0, r.stdout + r.stderr)
+  // The baseline's answer isn't compliant, so the run didn't pass.
+  assert.equal(r.code, 2, r.stdout + r.stderr)
+  assert.match(r.stdout, /NOT PASSED: 0 of 1 cases/)
   assert.equal(fake.requests.length, 1)
   assert.doesNotMatch(fake.requests[0].body.system[0].text, /### <Panel>/)
   assert.match(r.stdout, /save: NOT VALID after 1/)
@@ -224,11 +227,34 @@ test('eval --max-cost: starts no case once the run has cost that much, and says 
   replies = () => ({ code: GOOD })
   // Each fake call costs $0.008: the first two cases fit under $0.01, the third doesn't start.
   const r = await cli('eval', 'cases.json', '--max-cost=0.01', '--concurrency=1')
-  assert.equal(r.code, 0, r.stdout + r.stderr)
+  // Not every case ran (and the gap case, answered without its gap, didn't pass).
+  assert.equal(r.code, 2, r.stdout + r.stderr)
+  assert.match(r.stdout, /NOT PASSED: 1 of 3 cases/)
   assert.equal(fake.requests.length, 2)
   assert.match(r.stdout, /Spending cap of \$0\.01 reached at \$0\.02/)
   assert.match(r.stdout, /Incomplete: 2 of 3 cases ran before the spending cap\. Not run: skipped/)
   const evalDir = path.join(dir, r.stdout.match(/→ (\S+)/)[1])
   const { summary } = JSON.parse(fs.readFileSync(path.join(evalDir, 'results.json'), 'utf8'))
   assert.deepEqual([summary.complete, summary.stoppedBy, summary.notRun], [false, 'budget', ['skipped']])
+})
+
+test('eval: a case file with mistakes stops before any model call, listing each one', async () => {
+  write('broken.json', JSON.stringify({ designSytem: '@acme/ds', cases: [
+    { id: 'ok', kind: 'build', prompt: 'a panel' },
+    { id: '../escape', kind: 'build', prompt: 'x' },
+    { id: 'ok', kind: 'gap', prompt: 'a calendar' },
+    { id: 'p', kind: 'bulid', promt: 'x' },
+  ] }))
+  fresh()
+  const r = await cli('eval', 'broken.json')
+  assert.equal(r.code, 1)
+  assert.equal(fake.requests.length, 0)
+  assert.match(r.stderr, /^dsnative: broken\.json has 7 problems:/)
+  assert.match(r.stderr, /unknown key "designSytem" \(did you mean "designSystem"\?\)/)
+  assert.match(r.stderr, /Case "\.\.\/escape": "id" may hold only letters, digits, dots, dashes and underscores/)
+  assert.match(r.stderr, /Case "ok": another case has the same id/)
+  assert.match(r.stderr, /Case "ok": a gap case needs "expectGap"/)
+  assert.match(r.stderr, /Case "p": unknown key "promt" \(did you mean "prompt"\?\)/)
+  assert.match(r.stderr, /Case "p": "kind" must be "build" .* not "bulid"/)
+  assert.match(r.stderr, /Case "p": "prompt" must be the screen's description/)
 })

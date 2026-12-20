@@ -131,7 +131,7 @@ export function planRepeats(components, policy) {
 
 /**
  * Utility classes grouped by family, with responsive variants folded into one marker:
- *   mn-gap--{0|1|2|3|4|6|8}*   (* = also with @sm, @md, @lg, @xl)
+ *   gs-gap--{0|1|2|3|4|6|8}*   (* = also with @sm, @md, @lg, @xl)
  */
 export function compactUtilities(names) {
   const breakpoints = new Set()
@@ -212,6 +212,58 @@ function rootId(c, catalog) {
   return cur.id
 }
 
+const OUTPUT = `## Output
+Return JSON with:
+- "code": one HTML fragment: the markup that goes inside the page body. No <!doctype>, <html>, <head> or <body>, no <script> or <style>. The library's script and stylesheets are already on the page. Put sample content in the markup as plain text.
+- "gaps": everything the request needs that the catalog does not provide. Name the missing piece precisely (e.g. "date picker element", "line chart"), say what it was needed for, and what you did instead (left out, or the closest catalog element). Empty when nothing is missing.
+- "status": "complete" when the whole request is built from the catalog; "partial" when parts are missing and listed in gaps; "unsupported" when the core of the request cannot be built at all (then "code" may be a minimal fragment or empty).
+- "notes": one or two sentences about choices a reviewer should know. Empty if none.`
+
+/**
+ * The rules the validator enforces, for the real prompt (`listed`: the elements and classes
+ * follow) and the baseline (the model has to know them).
+ * @param {{ policy: Record<string, any>, firstTag?: string, hasUtilities: boolean, listed: boolean }} options
+ */
+function htmlRules({ policy, firstTag = 'x-el', hasUtilities, listed }) {
+  const which = listed ? 'listed below' : 'that exist in this version of the library'
+  return [
+    `Use only the custom elements ${which}, exactly as named, with only their ${listed ? 'listed ' : ''}attributes and values. Never invent an element, attribute or value. Every custom element needs an end tag: <${firstTag}></${firstTag}>, never self-closed.`,
+    `Native HTML elements allowed: ${policy.allowedHtmlElements.join(', ')}. Nothing else: no ${['div', 'span', 'button', 'input', 'select', 'textarea', 'form', 'label', 'dialog', 'details'].filter(t => !policy.allowedHtmlElements.includes(t)).join(', ')}. Controls, containers and layout come from the library's elements and utility classes.`,
+    'Boolean attributes are on when present: write `disabled`, and leave it out for off. Never write disabled="false".',
+    'Global attributes are fine on any element: id, hidden, lang, dir, title, role, tabindex, aria-*, data-*. Point aria-labelledby, aria-describedby, for and form only at ids in the same fragment.',
+    `No styling escape hatches: no ${policy.escapeHatchAttributes.join(' or ')} attribute, no <style>. ${hasUtilities ? `The class attribute takes only ${listed ? 'the utility classes listed below' : "the library's utility classes"}.` : 'No class attribute: the library has no utility classes.'}`,
+    'No inline event handlers (onclick and the like) and no scripts: behavior comes from the elements themselves.',
+    `slot="name" goes on a direct child of the element that has that slot. Leave slot out for the default slot. Text and children without slot="…" go to the default slot, so an element ${listed ? 'whose slots list has no (default)' : 'without a default slot'} shows none of it: give a field its initial text with the value attribute.`,
+    ...(listed ? ['Parts marked "must be inside" go inside that element; parts marked "always with slot" need that slot attribute.'] : ['An element that is part of another (an item of a list, a tab of tabs) goes inside that element.']),
+    policy.inlineSvgIcons
+      ? 'Icons: an inline <svg> is allowed only inside one of the library\'s elements (usually in a slot such as start or end), drawn with plain shapes (path, circle, rect, line, polyline, polygon, g). Give decorative icons aria-hidden="true".'
+      : 'No inline <svg>.',
+    `Deprecated elements ${listed ? 'are not listed and ' : ''}must not be used.`,
+    `If something the request asks for is not in the ${listed ? 'catalog' : 'library'}, do not build a substitute from raw HTML or invent it: leave it out or use the closest real element, and report it in "gaps".`,
+  ]
+}
+
+/**
+ * The eval's comparison prompt: the same task, output format and rules as buildSystemPrompt,
+ * without the catalog. It stands for a coding agent told to use the library from memory, so
+ * it names the package and its tag prefix (what such an agent would be told), and no element.
+ * @param {import('../../types.js').Catalog} catalog
+ * @param {import('../../types.js').PromptOptions} [options]
+ */
+export function buildBaselinePrompt(catalog, { policy: override } = {}) {
+  const policy = resolveHtmlPolicy(catalog, override)
+  const ds = catalog.designSystem
+  const prefix = ds.tagPrefix || ''
+  const hasUtilities = !!Object.keys(catalog.utilities || {}).length
+  // The end-tag example names no real element: naming one would tell the model it exists.
+  const rules = htmlRules({ policy, firstTag: `${prefix || 'x-'}element`, hasUtilities, listed: false })
+  return [
+    `You generate screens as plain HTML that uses only the ${ds.name} web components (version ${ds.version})${prefix ? `, whose elements are named ${prefix}*` : ''}. Your markup goes straight into an app. A validator checks every rule below against the installed library and rejects the markup otherwise.`,
+    OUTPUT.replace(/catalog/g, 'library'),
+    `## Rules (enforced by the validator)\n${rules.map(r => `- ${r}`).join('\n')}`,
+  ].join('\n\n')
+}
+
 /**
  * @param {import('../../types.js').Catalog} catalog
  * @param {import('../../types.js').PromptOptions} [options]
@@ -232,29 +284,8 @@ export function buildSystemPrompt(catalog, { policy: override } = {}) {
   const out = []
 
   out.push(`You generate screens as plain HTML that uses only the ${ds.name} web components (version ${ds.version}). Your markup goes straight into an app, so it must follow the catalog below exactly. A validator checks every rule and rejects the markup otherwise.`)
-
-  out.push(`## Output
-Return JSON with:
-- "code": one HTML fragment: the markup that goes inside the page body. No <!doctype>, <html>, <head> or <body>, no <script> or <style>. The library's script and stylesheets are already on the page. Put sample content in the markup as plain text.
-- "gaps": everything the request needs that the catalog does not provide. Name the missing piece precisely (e.g. "date picker element", "line chart"), say what it was needed for, and what you did instead (left out, or the closest catalog element). Empty when nothing is missing.
-- "status": "complete" when the whole request is built from the catalog; "partial" when parts are missing and listed in gaps; "unsupported" when the core of the request cannot be built at all (then "code" may be a minimal fragment or empty).
-- "notes": one or two sentences about choices a reviewer should know. Empty if none.`)
-
-  const rules = [
-    `Use only the custom elements listed below, exactly as named, with only their listed attributes and values. Never invent an element, attribute or value. Every custom element needs an end tag: <${allowed[0]?.tag || 'x-el'}></${allowed[0]?.tag || 'x-el'}>, never self-closed.`,
-    `Native HTML elements allowed: ${policy.allowedHtmlElements.join(', ')}. Nothing else: no ${['div', 'span', 'button', 'input', 'select', 'textarea', 'form', 'label', 'dialog', 'details'].filter(t => !policy.allowedHtmlElements.includes(t)).join(', ')}. Controls, containers and layout come from the library's elements and utility classes.`,
-    'Boolean attributes are on when present: write `disabled`, and leave it out for off. Never write disabled="false".',
-    'Global attributes are fine on any element: id, hidden, lang, dir, title, role, tabindex, aria-*, data-*. Point aria-labelledby, aria-describedby, for and form only at ids in the same fragment.',
-    `No styling escape hatches: no ${policy.escapeHatchAttributes.join(' or ')} attribute, no <style>. ${utilities.length ? `The class attribute takes only the utility classes listed below.` : 'No class attribute: the library has no utility classes.'}`,
-    'No inline event handlers (onclick and the like) and no scripts: behavior comes from the elements themselves.',
-    'slot="name" goes on a direct child of the element that has that slot. Leave slot out for the default slot. Text and children without slot="…" go to the default slot, so an element whose slots list has no (default) shows none of it: give a field its initial text with the value attribute.',
-    'Parts marked "must be inside" go inside that element; parts marked "always with slot" need that slot attribute.',
-    policy.inlineSvgIcons
-      ? 'Icons: an inline <svg> is allowed only inside one of the library\'s elements (usually in a slot such as start or end), drawn with plain shapes (path, circle, rect, line, polyline, polygon, g). Give decorative icons aria-hidden="true".'
-      : 'No inline <svg>.',
-    'Deprecated elements are not listed and must not be used.',
-    'If something the request asks for is not in the catalog, do not build a substitute from raw HTML or invent it: leave it out or use the closest real element, and report it in "gaps".',
-  ]
+  out.push(OUTPUT)
+  const rules = htmlRules({ policy, firstTag: allowed[0]?.tag, hasUtilities: !!utilities.length, listed: true })
   out.push(`## Rules (enforced by the validator)\n${rules.map(r => `- ${r}`).join('\n')}`)
 
   if (utilities.length) {

@@ -2,11 +2,11 @@
 
 [![CI](https://github.com/kelseythejackson/dsnative/actions/workflows/ci.yml/badge.svg)](https://github.com/kelseythejackson/dsnative/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-A design-system-native UI generator. It builds a machine-readable catalog of a React
-design system (components, props, variants, composition rules, usage examples and
-tokens), generates React screens from a description using only that catalog, checks every
-answer statically and by rendering it, reports what the system lacks as gaps, and shows the
-rendered screen next to its code.
+A design-system-native UI generator. It builds a machine-readable catalog of a design system,
+React or web components (components, props, variants, composition rules, usage examples and
+tokens), generates screens from a description using only that catalog, checks every answer
+statically and by rendering it, reports what the system lacks as gaps, and shows the rendered
+screen next to its code.
 
 dsnative was called dsgen until December 2026. Workspaces made before the rename keep working:
 when a folder has no `.dsnative/` or `dsnative.config.json`, dsnative uses its `.dsgen/` and
@@ -14,6 +14,33 @@ when a folder has no `.dsnative/` or `dsnative.config.json`, dsnative uses its `
 
 Status: **all four stages are done**: catalog, validator, generation loop with eval, and the
 preview studio.
+
+## Results
+
+Claude Opus 5.5, December 2026, one run each. A build case passes when the code is compliant
+and renders; a gap case passes when the model names the missing piece and fakes nothing. The
+baseline gets the same rules and output format but no catalog, and one attempt: a coding agent
+told to use the library from memory.
+
+| Design system | Cases | With the catalog | First attempt | Baseline | Cost (catalog / baseline) |
+|---|---|---|---|---|---|
+| [Primer](https://primer.style/react) (`@primer/react`), React | 18: 13 build, 5 gap | **18/18** | 17/18 | 10/18 | $1.31 / $0.83 |
+| [Gesso](https://www.npmjs.com/package/gesso-ui) (`gesso-ui` 0.4.0), web components | 21: 16 build, 5 gap | **21/21** | 21/21 | 0/21 | $0.69 / $0.48 |
+
+The model knows Primer from its training, so without the catalog it gets 10 cases right; the
+other 8 break the design system's rules, and it handles 2 of the 5 gap cases. Gesso is new to
+it: without the catalog it used no Gesso element in any screen, declining to guess names, and
+passed nothing. With the catalog, every Gesso screen passed on its first attempt, and none had
+an accessibility issue.
+
+What these numbers don't show:
+
+- The grade checks that a screen follows the design system and renders, not that it does
+  everything the request asks. Read the screens themselves (`report.md`, or the gallery).
+- Results vary between runs. Six Primer runs with the catalog all ended at 18/18, but passed
+  between 11 and 17 cases on the first attempt.
+- The Primer runs predate the accessibility check. Gesso's catalog was built from its
+  repository, whose docs supply the examples; the npm package has none.
 
 ## Install
 
@@ -96,7 +123,7 @@ and gallery all load the library's script in `<head>`, the way an app includes i
 
 - **Classic script** (Polaris): runs at once, so elements are created already defined.
   Polaris's `s-query-container` throws if it is instead upgraded after the markup is parsed.
-- **ES module** (Carbon, Minnow): deferred, as a module script is, so it runs once the page is
+- **ES module** (Carbon, Gesso): deferred, as a module script is, so it runs once the page is
   parsed. Carbon's `cds-table` reads its children when it connects, so they have to be there.
 
 Some packages define only part of the library from their main entry. Carbon's `es/index.js`
@@ -199,7 +226,8 @@ node bin/dsnative.js eval evals/primer.json --max-cost=5                        
    shared entry keeps a description only if most of them give it. A value list that is long or
    used more than once is printed in full once as a named set (`$space`, `$icon`), never
    truncated. A set that is mostly another is written as the difference. That cut the prompt by
-   about 40% for Carbon and about 20% for Primer, Minnow and Polaris.
+   about 40% for Carbon and about 20% for Primer, Polaris and Gesso (measured when it was
+   called Minnow).
 2. The model (`claude-opus-5-5` by default) returns JSON: `code`, `gaps`, `status`, `notes`.
 3. Before the first model call, dsnative checks that headless Chromium starts and that the design
    system bundles. If not, it stops and says what to fix. The same kind of problem found later
@@ -227,9 +255,19 @@ node bin/dsnative.js eval evals/primer.json --max-cost=5                        
 
 For a web component library the prompt lists elements with their attributes, slots and
 placement rules, the allowed native elements, and the utility classes folded into families
-(`mn-gap--{0|1|2|3|4|6|8}*`).
-`evals/minnow.json` holds 17 cases for Minnow: 12 it can build and 5 that need a component on its
-backlog (date picker, toast, avatar, pagination, drawer).
+(`gs-gap--{0|1|2|3|4|6|8}*`).
+`evals/gesso.json` holds 21 cases for [Gesso](https://www.npmjs.com/package/gesso-ui)
+(`npm install gesso-ui`, then `dsnative ingest gesso-ui`): 16 it can build and 5 that need
+something it doesn't have (date picker, chart, rich text editor, map, video player). The npm
+package ships no docs, so a catalog built from it has no examples; ingest Gesso's repository
+instead to get the examples from its docs site.
+
+`dsnative eval` checks the case file before anything runs: unknown keys, a missing or repeated
+`id` (ids name the result files, so they hold only letters, digits, dots, dashes and
+underscores), a `kind` other than `build` or `gap`, and gap cases without `expectGap` are errors
+that name the case. It exits 0 when every case ran and passed (a build case compliant and
+rendering, a gap case naming its gap without faking it), 2 otherwise, and 1 for a setup or
+usage problem, like `validate` and `generate`.
 
 Results go to `.dsnative/screens/` (code + JSON). `dsnative eval` writes `report.md` and
 `results.json` under `.dsnative/eval/<time>/`, and rewrites both after every case, so a run that
@@ -254,8 +292,8 @@ messages, and the gaps the model reported. Each eval folder's catalog and projec
 found from the folder, so runs from different workspaces (a React library and a web component
 library, say) go in one site. The design system is bundled once per system, as a classic
 script (one minified bundle with every screen for React; the library's runtime for web
-components), so 35 screens across Primer and Minnow come to about 2 MB. Screens run in frames
-with `sandbox="allow-scripts"` and a policy that blocks network calls and form posts. Publish
+components), so 35 screens across Primer and Gesso (then Minnow) came to about 2 MB. Screens run in
+frames with `sandbox="allow-scripts"` and a policy that blocks network calls and form posts. Publish
 the folder to any static host, or serve it locally (`npx serve gallery`); opened straight from
 the file system, the previews stay blank, since browsers keep sandboxed frames from loading
 local scripts.
@@ -330,8 +368,9 @@ every violation has a line and column:
 | `duplicate-id`, `missing-id-reference` (warning) | ids, and `for`/`aria-describedby`/`form`… pointing at ids not in the screen |
 | `usually-set-prop` (warning / info), `no-components` | as for React |
 
-Run over Minnow's own docs, it passes 262 of the 264 examples ingest marks on-system (the two
-are whole-page snippets with `<html>`) and fails all 511 off-system ones.
+Run over Gesso's own docs (when it was called Minnow), it passes 262 of the 264 examples ingest
+marks on-system (the two are whole-page snippets with `<html>`) and fails all 511 off-system
+ones.
 
 ## Security model
 

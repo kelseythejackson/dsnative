@@ -4,7 +4,7 @@
 import { HTML_DEFAULTS, HTML_CONFIG_KEYS, recognizesHtml, detectHtmlConfig } from './config.js'
 import { extractHtmlCatalog } from './catalog.js'
 import { createHtmlValidator } from './validate.js'
-import { buildSystemPrompt, buildUserPrompt, buildFeedbackPrompt } from './prompt.js'
+import { buildSystemPrompt, buildUserPrompt, buildFeedbackPrompt, buildBaselinePrompt } from './prompt.js'
 import { renderHtmlScreen, checkHtmlSetup, previewHtmlScreen, galleryHtmlScreens } from './render.js'
 import { checkRuntime } from './runtime.js'
 
@@ -25,7 +25,7 @@ export default {
   checkRuntime,
 
   createValidator: createHtmlValidator,
-  prompts: { buildSystemPrompt, buildUserPrompt, buildFeedbackPrompt },
+  prompts: { buildSystemPrompt, buildUserPrompt, buildFeedbackPrompt, buildBaselinePrompt },
   render: renderHtmlScreen,
   /** Setup problems to report before any model call. */
   checkSetup: checkHtmlSetup,

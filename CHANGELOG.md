@@ -22,8 +22,9 @@ under that name still work.
   for up to three retries, renders the result in headless Chromium, and reports what the design
   system is missing as gaps.
 - `dsnative eval` runs a set of cases and grades them; `--baseline` runs the same cases without
-  the catalog for comparison. Results are saved after every case, and `--max-cost` caps what a
-  run spends. Eval sets for Primer, Carbon, Polaris and Minnow are included.
+  the catalog for comparison, for React and web component libraries. Results are saved after every case, and `--max-cost` caps what a
+  run spends. Case files are checked before a run, and the exit code is 2 unless every case ran
+  and passed. Eval sets for Primer, Carbon, Polaris and Gesso are included.
 - The render check runs axe-core on each screen that renders cleanly and reports WCAG A/AA
   issues by rule and impact, in the CLI, the result JSON, the studio and eval reports. Critical
   issues on the screen's own elements go back to the model for one retry per rule.
@@ -36,6 +37,11 @@ under that name still work.
 
 - Prop types read from TypeScript declarations asked for type aliases with a misspelled flag, so
   the setting never applied. It is spelled correctly now; Primer's catalog comes out the same.
+- `ingest --config=<path>` with the config in another folder wrote the design system's paths
+  relative to the current folder but read them relative to the config's, so the catalog build
+  failed. Paths are now written relative to the config, and its folder is created if missing.
+- Ingesting a web component library took about a minute longer than needed: the browser the
+  runtime check opened stayed up until its idle timer. Ingest now closes it.
 
 ### Security
 

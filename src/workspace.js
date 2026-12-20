@@ -33,6 +33,23 @@ export function staleReason({ catalogPath, configPath, config, projectRoot }) {
 }
 
 /** Whether two targets name the same design system: the same string, or the same path. */
+/**
+ * A design system named on the command line, as the config file should hold it. A path is
+ * relative to where the command runs, but the config's paths are relative to the config's own
+ * folder, which --config can put elsewhere: rebase it. An absolute path and a package name are
+ * kept as they are.
+ * @param {string} target
+ * @param {string} cwd
+ * @param {string} projectRoot the config file's folder
+ */
+export function targetFor(target, cwd, projectRoot) {
+  const abs = path.resolve(cwd, target)
+  if (!fs.existsSync(abs) || path.isAbsolute(target)) return target
+  const rel = path.relative(projectRoot, abs) || '.'
+  if (path.isAbsolute(rel)) return rel // another drive (Windows)
+  return rel.startsWith('.') ? rel : `./${rel}`
+}
+
 export function sameTarget(a, b, projectRoot) {
   if (!a || !b) return false
   return a === b || path.resolve(projectRoot, a) === path.resolve(projectRoot, b)
@@ -58,6 +75,7 @@ export function writeDetectedConfig({ configPath, detected, previous, projectRoo
   }
   const replaced = previous && !same ? previous.target || '(no target)' : null
   if (replaced) fs.copyFileSync(configPath, configPath + '.bak')
+  fs.mkdirSync(path.dirname(configPath), { recursive: true })
   fs.writeFileSync(configPath, JSON.stringify(toWrite, null, 2) + '\n')
   return { raw: toWrite, replaced }
 }
@@ -68,6 +86,7 @@ export function writeDetectedConfig({ configPath, detected, previous, projectRoo
  */
 export async function ensureWorkspace({ target, cwd = process.cwd(), outDir = workspaceDir(cwd), configPath = configFile(cwd), force = false, log = _ => {} }) {
   const projectRoot = path.dirname(configPath)
+  if (target) target = targetFor(target, cwd, projectRoot)
   let raw = fs.existsSync(configPath) ? readJsonFile(configPath) : null
   if (!raw || (target && !sameTarget(raw.target, target, projectRoot)) || force) {
     if (!target) throw new Error('No dsnative.config.json here. Pass the design system to use: a package name or path.')
