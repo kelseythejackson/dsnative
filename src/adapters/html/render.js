@@ -2,7 +2,7 @@
 // library's stylesheets, in headless Chromium. The script loads the way a page includes it:
 //   - a classic script (Polaris's polaris.js) runs at once, so elements are created already
 //     defined; s-query-container throws if it instead upgrades markup parsed before the script;
-//   - an ES module library (Carbon, Minnow) runs deferred, once the page is parsed, as a module
+//   - an ES module library (Carbon, Gesso) runs deferred, once the page is parsed, as a module
 //     script does; cds-table reads its children when it connects, so they must be there. Uncaught errors (an element throwing while it renders) block;
 // console errors, and elements the script never defined, come back as warnings.
 import { buildRuntime, buildRuntimeMinified } from './runtime.js'
@@ -16,7 +16,7 @@ const CHECK_UNDEFINED = `(() => {
   for (const t of tags) if (!customElements.get(t)) console.error('<' + t + '> was never defined by the design system\\'s script, so it renders as an unknown element.')
 })()`
 
-// What an app's own page stylesheet would supply: libraries such as Minnow inherit the page's
+// What an app's own page stylesheet would supply: libraries such as Gesso inherit the page's
 // font instead of setting one. Kept plain so the library's look is what shows.
 export const PAGE_CSS = 'body { margin: 24px; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.5 }\n'
 

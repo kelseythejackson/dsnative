@@ -102,6 +102,9 @@ function grade(c, r, files) {
     gapReported,
     // A gap case passes when the gap is named and nothing was faked to cover it.
     gapCorrect: c.kind === 'gap' ? gapReported && r.ok : null,
+    // What the exit code counts: a build case is compliant and renders; a gap case names its gap
+    // without faking it, and any code it wrote renders.
+    passed: !r.error && (c.kind === 'gap' ? !!(gapReported && r.ok) && (renders || !r.code) : r.ok && renders),
     remainingViolations: r.violations.filter(v => v.severity === 'error').map(v => `${v.line}: ${v.rule}: ${v.message}`),
     warnings: r.violations.filter(v => v.severity === 'warning').map(v => `${v.line}: ${v.rule}: ${v.message}`),
     notes: r.notes,
@@ -123,6 +126,7 @@ function summarize(results, model, baseline) {
     model: model || 'claude-opus-5-5',
     ...(baseline ? { baseline: true } : {}),
     cases: n,
+    passed: results.filter(r => r.passed).length,
     firstAttemptCompliance: { pct: pct('firstAttemptCompliant'), count: results.filter(r => r.firstAttemptCompliant).length },
     complianceAfterRetries: { pct: pct('finalCompliant'), count: results.filter(r => r.finalCompliant).length },
     renders: { pct: pct('renders', withCode), count: withCode.filter(r => r.renders).length, of: withCode.length },
@@ -158,6 +162,7 @@ function renderReport(s, results) {
     const why = s.stoppedBy === 'budget' ? `the spending cap of $${s.maxCostUsd} was reached` : s.stoppedBy ? `it stopped (${s.stoppedBy})` : 'it is still running, or was interrupted'
     lines.push(`**Incomplete:** ${s.cases} of ${s.planned} cases finished, because ${why}.${s.notRun.length ? ` Not run: ${s.notRun.join(', ')}.` : ''}`, '')
   }
+  lines.push(`- Passed: **${s.passed}/${s.planned ?? s.cases}** (build cases compliant and rendering; gap cases named, nothing faked)`)
   lines.push(`- First-attempt compliance: **${s.firstAttemptCompliance.count}/${s.cases}** (${s.firstAttemptCompliance.pct}%)`)
   lines.push(`- Compliance after retries: **${s.complianceAfterRetries.count}/${s.cases}** (${s.complianceAfterRetries.pct}%)`)
   lines.push(`- Renders without errors: **${s.renders.count}/${s.renders.of}** screens with code (${s.renders.pct}%)`)

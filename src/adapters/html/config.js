@@ -79,7 +79,7 @@ export function detectHtmlConfig(target, projectRoot = process.cwd()) {
   const cfg = { target, framework: 'html', ...HTML_DEFAULTS, manifest: rel(manifest) }
   notes.push(`Custom Elements Manifest: ${rel(manifest)}.`)
 
-  // Type declarations resolve named attribute types (variant: MinnowButtonVariant) to their values.
+  // Type declarations resolve named attribute types (variant: GsButtonVariant) to their values.
   const typesEntry = pkg.types || pkg.typings
   if (typesEntry && fs.existsSync(path.join(pkgDir, typesEntry))) {
     cfg.types = [path.join(rel(path.dirname(path.join(pkgDir, typesEntry))), '**/*.d.ts')]

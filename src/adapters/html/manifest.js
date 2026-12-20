@@ -75,7 +75,7 @@ function placementInText(text, tag, tags) {
   return null
 }
 /**
- * The tag prefix the library uses (minnow-, cds-): the first word that at least nine in ten of
+ * The tag prefix the library uses (gs-, cds-): the first word that at least nine in ten of
  * its tags share. A few helpers without it (Carbon's feature-flags) do not hide the prefix.
  */
 export const commonPrefix = tags => {

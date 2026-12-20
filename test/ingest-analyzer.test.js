@@ -82,7 +82,7 @@ test('analyzer manifests: stories, examples, tests and placeholder tags are not 
 })
 
 test('tag prefix: the word nine in ten tags share', () => {
-  assert.equal(commonPrefix(['minnow-a', 'minnow-b']), 'minnow-')
+  assert.equal(commonPrefix(['gesso-a', 'gesso-b']), 'gesso-')
   assert.equal(commonPrefix([...Array.from({ length: 19 }, (_, i) => `cds-x${i}`), 'feature-flags']), 'cds-')
   assert.equal(commonPrefix(['a-x', 'b-y', 'c-z']), '')
 })

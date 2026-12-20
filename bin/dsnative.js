@@ -11,7 +11,7 @@ import { writeCatalogReport } from '../src/report/catalog-report.js'
 import { createValidator, formatViolations } from '../src/validate/index.js'
 import { adapterForCatalog } from '../src/adapters/index.js'
 import { createPipeline, slugify, writeResult } from '../src/pipeline.js'
-import { ensureWorkspace, sameTarget, writeDetectedConfig } from '../src/workspace.js'
+import { ensureWorkspace, sameTarget, targetFor, writeDetectedConfig } from '../src/workspace.js'
 import { workspaceDir, configFile } from '../src/names.js'
 import { parseCommandLine, helpText, UsageError } from '../src/cli/args.js'
 
@@ -32,10 +32,11 @@ function readCommandLine() {
 
 function getConfig(target) {
   if (target) {
-    const { raw, notes } = detectConfig(target, cwd)
+    // Detected from the config's folder, so the paths it writes are relative to the config.
+    const projectRoot = path.dirname(configPath)
+    const { raw, notes } = detectConfig(targetFor(target, cwd, projectRoot), projectRoot)
     for (const n of notes) console.log(`  · ${n}`)
     const previous = fs.existsSync(configPath) ? readJsonFile(configPath) : null
-    const projectRoot = path.dirname(configPath)
     // An existing config is kept for the same target; another target means another design
     // system, so its settings are detected afresh (the old file is kept as .bak).
     if (!previous || flags.force || !sameTarget(previous.target, raw.target, projectRoot)) {
@@ -72,7 +73,15 @@ async function main() {
   }
   if (cmd === 'ingest') {
     const config = getConfig(positional[0])
-    const catalog = await buildCatalog(config, { projectRoot: config.baseDir, log: m => console.log(`  · ${m}`) })
+    let catalog
+    try {
+      catalog = await buildCatalog(config, { projectRoot: config.baseDir, log: m => console.log(`  · ${m}`) })
+    } finally {
+      // A web component library's runtime check opens headless Chromium; an open browser keeps
+      // the process alive until its idle timer, a minute later.
+      const { closeBrowser } = await import('../src/render/browser.js')
+      await closeBrowser()
+    }
     const catalogPath = path.join(outDir, 'catalog.json')
     writeCatalog(catalog, catalogPath)
     const reportPath = path.join(outDir, 'catalog.html')
@@ -133,7 +142,8 @@ async function main() {
   }
   if (cmd === 'eval') {
     const file = positional[0]
-    const spec = readJsonFile(path.resolve(cwd, file))
+    const { readCases } = await import('../src/eval-cases.js')
+    const spec = readCases(path.resolve(cwd, file))
     const only = flags.only ? new Set(flags.only.split(',').map(id => id.trim()).filter(Boolean)) : null
     const unknown = [...(only || [])].filter(id => !spec.cases.some(c => c.id === id))
     if (unknown.length || only?.size === 0) throw new UsageError(`--only names no such case: ${unknown.join(', ') || '(empty)'}. Cases: ${spec.cases.map(c => c.id).join(', ')}`)
@@ -141,6 +151,7 @@ async function main() {
     const catalog = readCatalog(path.resolve(cwd, flags.catalog || path.join(outDir, 'catalog.json')))
     const projectRoot = fs.existsSync(configPath) ? path.dirname(configPath) : cwd
     const policy = readPolicy()
+    if (spec.designSystem && spec.designSystem !== catalog.designSystem?.name) console.warn(`Note: ${file} is written for ${spec.designSystem}; the catalog is ${catalog.designSystem?.name}.`)
     const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
     const evalDir = path.join(outDir, 'eval', stamp)
     console.log(`Running ${cases.length} cases → ${path.relative(cwd, evalDir)}`)
@@ -152,7 +163,10 @@ async function main() {
     })
     console.log(`\n${JSON.stringify(summary, null, 2)}\nReport: ${path.relative(cwd, path.join(evalDir, 'report.md'))}`)
     if (!summary.complete) console.log(`Incomplete: ${summary.cases} of ${summary.planned} cases ran${summary.stoppedBy === 'budget' ? ' before the spending cap' : ''}. Not run: ${summary.notRun.join(', ')}`)
-    return
+    // Like validate and generate: 2 when the work ran but didn't all pass, so scripts and CI notice.
+    const allPassed = summary.complete && summary.passed === summary.planned
+    console.log(`${allPassed ? 'PASSED' : 'NOT PASSED'}: ${summary.passed} of ${summary.planned} cases`)
+    process.exitCode = allPassed ? 0 : 2
   }
   if (cmd === 'gallery') {
     const { buildGallery } = await import('../src/gallery/index.js')

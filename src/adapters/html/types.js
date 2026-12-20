@@ -1,5 +1,5 @@
 // Attribute types. A Custom Elements Manifest often names a type instead of spelling it out
-// (variant: "MinnowButtonVariant", kind: "BUTTON_KIND"); the package's .d.ts files say what the
+// (variant: "GsButtonVariant", kind: "BUTTON_KIND"); the package's .d.ts files say what the
 // name means. This reads every exported type alias and enum once with the TypeScript checker
 // and turns a manifest type's text into a prop description the catalog understands.
 import ts from 'typescript'

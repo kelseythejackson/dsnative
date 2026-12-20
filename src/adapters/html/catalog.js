@@ -11,7 +11,7 @@ import { readManifest, commonPrefix, GLOBAL_ATTRIBUTES } from './manifest.js'
 import { extractHtmlDocs } from './examples.js'
 import { shippedModule } from './runtime.js'
 
-/** Class names a stylesheet defines, with CSS escapes undone (mn-text--lg\@md -> mn-text--lg@md). */
+/** Class names a stylesheet defines, with CSS escapes undone (gs-text--lg\@md -> gs-text--lg@md). */
 export function utilityClasses(css) {
   const out = new Set()
   const text = css.replace(/\/\*[\s\S]*?\*\//g, '')

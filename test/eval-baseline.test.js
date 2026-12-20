@@ -37,3 +37,25 @@ test('baseline runs get the rules without the catalog, and no retry', async () =
     assert.match(fs.readFileSync(path.join(outDir, 'report.md'), 'utf8'), /baseline: no catalog/)
   } finally { fs.rmSync(outDir, { recursive: true, force: true }) }
 })
+
+test('baseline for a web component library: the same rules and output, no elements or classes', async () => {
+  const { buildCatalog: build } = await import('../src/ingest/index.js')
+  const { detectConfig: detect } = await import('../src/config.js')
+  const { buildSystemPrompt, buildBaselinePrompt } = await import('../src/adapters/html/prompt.js')
+  const wc = await build(detect('test/fixtures/wc-ds', root).config, { projectRoot: root })
+  const real = buildSystemPrompt(wc)
+  const base = buildBaselinePrompt(wc)
+  assert.match(base, /uses only the @acme\/wc web components \(version 1\.2\.0\), whose elements are named x-\*/)
+  assert.match(base, /<x-element><\/x-element>, never self-closed/)
+  assert.doesNotMatch(base, /x-button/)
+  assert.match(base, /The class attribute takes only the library's utility classes\./)
+  // The real prompt's catalog sections are left out.
+  for (const section of ['## Elements', '## Utility classes']) {
+    assert.ok(real.includes(section), section)
+    assert.ok(!base.includes(section), section)
+  }
+  assert.doesNotMatch(base, /x-stack|x-gap--|Example \(from the library/)
+  // Both state the same rules about native elements and escape hatches.
+  const nativeRule = real.match(/- Native HTML elements allowed: [^\n]+/)[0]
+  assert.ok(base.includes(nativeRule))
+})
