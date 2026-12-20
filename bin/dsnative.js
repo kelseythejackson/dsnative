@@ -197,7 +197,7 @@ async function main() {
 
 function printResult(r, files) {
   if (r.error) console.log(`\nERROR: ${r.error}`)
-  const verdict = r.ok ? 'VALID' : r.code ? 'NOT VALID (shown with its violations)' : 'NO CODE'
+  const verdict = r.environment ? 'NOT RENDERED (setup problem)' : r.ok ? 'VALID' : r.code ? 'NOT VALID (shown with its violations)' : 'NO CODE'
   console.log(`\n${verdict} after ${r.attempts.length} attempt${r.attempts.length === 1 ? '' : 's'} · status: ${r.status ?? 'n/a'}`)
   const shown = r.violations.filter(v => v.severity !== 'info')
   if (shown.length) console.log(formatViolations(shown).replace(/^/gm, '  '))

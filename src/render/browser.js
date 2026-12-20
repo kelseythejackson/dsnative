@@ -8,6 +8,7 @@
 // refused, and a render that does not finish in time (an endless loop) is cut off.
 import { chromium } from 'playwright-core'
 import { chromiumPath } from '../names.js'
+import { EnvironmentError, environmentFailure } from '../environment.js'
 
 // Console errors that say nothing about the generated code.
 const IGNORED_CONSOLE = [/act\(\.\.\.\)/, /Failed to load resource/, /Download the React DevTools/]
@@ -26,7 +27,7 @@ async function getBrowser() {
       const hint = /Executable doesn't exist|browserType\.launch/.test(e.message)
         ? 'Headless Chromium is not installed. Run: npx playwright-core install chromium-headless-shell (or set DSNATIVE_CHROMIUM_PATH).'
         : e.message
-      throw new Error(hint)
+      throw new EnvironmentError(hint)
     })
     browserPromise.then(b => b.on('disconnected', () => { browserPromise = null }), () => {})
   }
@@ -50,6 +51,12 @@ export async function closeBrowser() {
   if (p) await p.then(b => b.close(), () => {}).catch(() => {})
 }
 
+/** Launch the browser if it isn't running. Throws an EnvironmentError when it can't start. */
+export async function ensureBrowser() {
+  active++
+  try { await getBrowser() } finally { active--; scheduleIdleClose() }
+}
+
 const withTimeout = (promise, ms, label) => {
   let timer
   return Promise.race([
@@ -61,6 +68,7 @@ const withTimeout = (promise, ms, label) => {
 /**
  * renderInBrowser({ body, headScripts, scripts, rootId, waitMs, timeoutMs, startedAt })
  * -> { ok, rendered, errors, warnings, textLength, htmlLength, ms }
+ * When the browser can't start, the result also has `environment: true`: the screen wasn't checked.
  * `body` is the page's body markup; `headScripts` load in <head>, as a page includes a
  * custom-element library: each a string, or { content, defer } to run once the page is parsed
  * (as an ES module script does). `scripts` run in order after the body. The element with id
@@ -116,6 +124,7 @@ export async function renderInBrowser({ body = '<div id="root"></div>', headScri
   } catch (e) {
     timedOut = !!e.timeout
     errors.push({ kind: e.timeout ? 'timeout' : 'script', message: e.message })
+    if (e instanceof EnvironmentError) return environmentFailure(dedupe(errors), Date.now() - t0)
     return { ok: false, rendered: false, errors: dedupe(errors), warnings: [], ms: Date.now() - t0 }
   } finally {
     // A page stuck in a loop may not close cleanly; never let that hang the caller.

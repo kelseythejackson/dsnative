@@ -10,6 +10,7 @@ import { buildIndex } from './validate/rules.js'
 // as well as by the validator, so code that never passed validation (an edited screen sent to
 // the studio's re-check) still cannot pull files off disk into the bundle.
 const REACT_SPECIFIERS = ['react', 'react/jsx-runtime', 'react/jsx-dev-runtime']
+const UNRESOLVED = /^Could not resolve "([^"]+)"/
 const allowedCache = new WeakMap()
 export function allowedImports(catalog) {
   if (!allowedCache.has(catalog)) {
@@ -65,7 +66,8 @@ window.__dsnative.mounted = true
 
 /**
  * Returns { js, css, errors }. `platform`: 'browser'. `cssMode`: 'bundle' keeps the CSS,
- * 'empty' drops it (headless check).
+ * 'empty' drops it (headless check). `environment` is true when a package could not be found:
+ * a setup problem, since the screen's own imports are limited to the catalog's.
  */
 export async function bundleScreen(code, { catalog, projectRoot = process.cwd(), lang = 'jsx', providers, cssMode = 'bundle', minify = false } = {}) {
   const provs = pickProviders(catalog, providers)
@@ -102,6 +104,11 @@ export async function bundleScreen(code, { catalog, projectRoot = process.cwd(),
     return { js, css, errors: [], providers: provs.map(p => p.id) }
   } catch (e) {
     const errors = (e.errors || [{ text: e.message }]).map(x => ({ kind: 'build', message: x.text, line: x.location?.line ?? null }))
+    const missing = [...new Set(errors.map(x => x.message.match(UNRESOLVED)?.[1]).filter(Boolean))]
+    // An import the bundler refused, or a syntax error, is the code's fault and is reported first.
+    if (missing.length && errors.every(x => UNRESOLVED.test(x.message))) {
+      return { js: '', css: '', environment: true, errors: [{ kind: 'build', message: `Could not find ${missing.join(', ')} from ${projectRoot}. Install what is missing there, then try again.`, line: null }], providers: provs.map(p => p.id) }
+    }
     return { js: '', css: '', errors, providers: provs.map(p => p.id) }
   }
 }

@@ -194,12 +194,15 @@ node bin/dsnative.js eval evals/primer.json                                     
    truncated. A set that is mostly another is written as the difference. That cut the prompt by
    about 40% for Carbon and about 20% for Primer, Minnow and Polaris.
 2. The model (`claude-opus-5-5` by default) returns JSON: `code`, `gaps`, `status`, `notes`.
-3. The validator checks the code, and compliant code is rendered headlessly. Errors, React
+3. Before the first model call, dsnative checks that headless Chromium starts and that the design
+   system bundles. If not, it stops and says what to fix. The same kind of problem found later
+   ends the run without a retry, since the model can't fix it.
+4. The validator checks the code, and compliant code is rendered headlessly. Errors, React
    warnings from the render and `usually-set-prop` warnings go back to the model (with allowed
    values and hints), up to `--max-retries` (3). The best attempt is kept, so a retry never
    replaces compliant code with worse code. If it still fails, the code is returned with its
    violations listed, never silently.
-4. The final code is bundled with esbuild, wrapped in the system's providers, and mounted in
+5. The final code is bundled with esbuild, wrapped in the system's providers, and mounted in
    headless Chromium; uncaught errors, React console errors, empty renders and renders that
    don't finish within 10 seconds are reported.
 

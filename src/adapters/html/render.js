@@ -7,6 +7,7 @@
 // console errors, and elements the script never defined, come back as warnings.
 import { buildRuntime, buildRuntimeMinified } from './runtime.js'
 import { renderInBrowser } from '../../render/browser.js'
+import { environmentFailure } from '../../environment.js'
 
 // Runs after the library's script: which of the screen's custom elements are still undefined.
 const CHECK_UNDEFINED = `(() => {
@@ -31,8 +32,14 @@ const deferred = catalog => !!catalog?.designSystem?.runtime?.module
 export async function renderHtmlScreen(code, { catalog, projectRoot = process.cwd(), waitMs, timeoutMs } = {}) {
   const startedAt = Date.now()
   const runtime = await buildRuntime(catalog, projectRoot)
-  if (runtime.errors.length) return { ok: false, rendered: false, errors: runtime.errors, warnings: [], ms: Date.now() - startedAt }
+  // The runtime holds only the library's files, so a failure here is never the screen's fault.
+  if (runtime.errors.length) return environmentFailure(runtime.errors, Date.now() - startedAt)
   return renderInBrowser({ body: screenBody(code, PAGE_CSS + runtime.css), headScripts: [{ content: runtime.js, defer: deferred(catalog) }], scripts: [CHECK_UNDEFINED], rootId: 'root', waitMs, timeoutMs, startedAt })
+}
+
+/** Setup problems that would fail every screen: the library's script or styles don't build. -> [message] */
+export async function checkHtmlSetup({ catalog, projectRoot = process.cwd() } = {}) {
+  return (await buildRuntime(catalog, projectRoot)).errors.map(e => e.message)
 }
 
 /** What the studio's preview frame loads: the fragment as the body, the library's script and CSS. */
