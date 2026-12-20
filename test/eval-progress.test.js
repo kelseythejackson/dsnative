@@ -61,6 +61,9 @@ test('results.json and report.md are written after every case, then marked compl
   assert.equal(summary.complete, true)
   assert.deepEqual(summary.notRun, [])
   assert.equal(read(outDir).summary.complete, true)
+  // Every screen rendered, so every one was checked for accessibility.
+  assert.deepEqual([summary.accessibility.checked, summary.accessibility.withIssues], [3, 0])
+  assert.match(fs.readFileSync(path.join(outDir, 'report.md'), 'utf8'), /Accessibility \(WCAG A\/AA, axe-core\): 0\/3 checked screens with issues/)
   assert.equal(fs.readdirSync(outDir).filter(f => f.endsWith('.tmp')).length, 0)
   assert.doesNotMatch(fs.readFileSync(path.join(outDir, 'report.md'), 'utf8'), /Incomplete/)
 })

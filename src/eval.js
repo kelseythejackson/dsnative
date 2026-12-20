@@ -95,6 +95,8 @@ function grade(c, r, files) {
     renders,
     renderErrors: r.render?.errors?.map(e => e.message) ?? (r.code ? [] : ['no code']),
     renderWarnings: r.render?.warnings?.map(w => w.message.split('\n')[0]) ?? [],
+    // null when the screen wasn't checked (it didn't render cleanly, or axe failed).
+    accessibility: r.render?.accessibility?.violations?.map(v => ({ rule: v.rule, impact: v.impact, nodes: v.nodes })) ?? null,
     status: r.status,
     gaps: r.gaps,
     gapReported,
@@ -127,10 +129,24 @@ function summarize(results, model, baseline) {
     gapCases: { correct: gap.filter(r => r.gapCorrect).length, reported: gap.filter(r => r.gapReported).length, of: gap.length },
     buildCasesWithGapsReported: build.filter(r => r.gaps.length).map(r => r.id),
     screensWithReactWarnings: results.filter(r => r.renderWarnings.length).map(r => r.id),
+    accessibility: summarizeAccessibility(results),
     averageAttempts: n ? Math.round(10 * results.reduce((a, r) => a + r.attempts, 0) / n) / 10 : 0,
     costUsd: Math.round(1000 * results.reduce((a, r) => a + (r.costUsd || 0), 0)) / 1000,
     seconds: Math.round(results.reduce((a, r) => a + r.seconds, 0)),
     errors: results.filter(r => r.error).map(r => `${r.id}: ${r.error}`),
+  }
+}
+
+// How many checked screens have WCAG A/AA issues, and which rules they break most.
+function summarizeAccessibility(results) {
+  const checked = results.filter(r => r.accessibility)
+  const byRule = {}
+  for (const r of checked) for (const v of r.accessibility) byRule[v.rule] = (byRule[v.rule] || 0) + 1
+  return {
+    checked: checked.length,
+    withIssues: checked.filter(r => r.accessibility.length).length,
+    critical: checked.filter(r => r.accessibility.some(v => v.impact === 'critical')).length,
+    byRule: Object.fromEntries(Object.entries(byRule).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))),
   }
 }
 
@@ -147,11 +163,14 @@ function renderReport(s, results) {
   lines.push(`- Renders without errors: **${s.renders.count}/${s.renders.of}** screens with code (${s.renders.pct}%)`)
   lines.push(`- Gap cases handled correctly: **${s.gapCases.correct}/${s.gapCases.of}** (gap named and code compliant; named at all: ${s.gapCases.reported}/${s.gapCases.of})`)
   lines.push(`- Screens with render warnings left: ${s.screensWithReactWarnings.length ? s.screensWithReactWarnings.join(', ') : 'none'}`)
+  const a = s.accessibility
+  lines.push(`- Accessibility (WCAG A/AA, axe-core): ${a.withIssues}/${a.checked} checked screens with issues${a.critical ? `, ${a.critical} with critical ones` : ''}${a.withIssues ? ` (${Object.entries(a.byRule).map(([rule, n]) => `${rule} ×${n}`).join(', ')})` : ''}`)
   lines.push(`- Build cases that reported gaps: ${s.buildCasesWithGapsReported.length ? s.buildCasesWithGapsReported.join(', ') : 'none'}`)
   lines.push(`- Average attempts: ${s.averageAttempts} · cost $${s.costUsd} · ${s.seconds}s of model+check time`, '')
   if (s.errors.length) lines.push('**Errors:** ' + s.errors.join('; '), '')
-  lines.push('| Case | Kind | 1st attempt | Final | Attempts (errors) | Renders | Gap named | Status |', '|---|---|---|---|---|---|---|---|')
-  for (const r of results) lines.push(`| ${r.id} | ${r.kind} | ${yes(r.firstAttemptCompliant)} | ${yes(r.finalCompliant)} | ${r.attempts} (${r.errorsPerAttempt.join('→')}) | ${yes(r.renders)} | ${yes(r.gapReported)} | ${r.status} |`)
+  const a11yCell = r => (r.accessibility ? (r.accessibility.length ? `**${r.accessibility.length}**` : '0') : '–')
+  lines.push('| Case | Kind | 1st attempt | Final | Attempts (errors) | Renders | A11y issues | Gap named | Status |', '|---|---|---|---|---|---|---|---|---|')
+  for (const r of results) lines.push(`| ${r.id} | ${r.kind} | ${yes(r.firstAttemptCompliant)} | ${yes(r.finalCompliant)} | ${r.attempts} (${r.errorsPerAttempt.join('→')}) | ${yes(r.renders)} | ${a11yCell(r)} | ${yes(r.gapReported)} | ${r.status} |`)
   lines.push('')
   for (const r of results) {
     lines.push(`## ${r.id}`, '', `> ${r.prompt}`, '')
@@ -160,6 +179,7 @@ function renderReport(s, results) {
     if (r.gaps.length) lines.push('Gaps reported:', ...r.gaps.map(g => `- **${g.missing}** (${g.kind}) for ${g.neededFor}; instead: ${g.instead}`), '')
     if (r.renderErrors.length) lines.push('Render errors:', ...r.renderErrors.map(e => `- ${e}`), '')
     if (r.renderWarnings.length) lines.push('Render warnings:', ...r.renderWarnings.map(e => `- ${e}`), '')
+    if (r.accessibility?.length) lines.push('Accessibility issues:', ...r.accessibility.map(v => `- ${v.impact}: ${v.rule} (${v.nodes} element${v.nodes === 1 ? '' : 's'})`), '')
     if (r.notes) lines.push(`Notes: ${r.notes}`, '')
     if (r.files.code) lines.push(`Code: \`${r.files.code}\``, '')
   }

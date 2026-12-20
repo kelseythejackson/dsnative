@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { detectConfig } from '../src/config.js'
 import { buildCatalog } from '../src/ingest/index.js'
 import { createValidator } from '../src/validate/index.js'
-import { generateScreen } from '../src/generate/index.js'
+import { generateScreen, accessibilityWarnings } from '../src/generate/index.js'
 import { buildSystemPrompt } from '../src/adapters/react/prompt.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -124,4 +124,51 @@ test('info notes never trigger a retry', async () => {
   const call = scripted([reply({ code: GOOD }), reply({ code: GOOD })])
   const r = await generateScreen({ description: 'x', catalog, validator: info, callModel: call, renderCheck, maxRetries: 2 })
   assert.equal(r.attempts.length, 1)
+})
+
+// A render result with axe findings: `critical` and `serious` are lists of axe rule ids.
+const a11yRender = ({ critical = [], serious = [], inShadowDom = 0 } = {}) => ({
+  errors: [], warnings: [],
+  accessibility: { ms: 1, violations: [
+    ...critical.map(rule => ({ rule, impact: 'critical', help: `Help for ${rule}`, nodes: 1, inShadowDom, targets: ['button'], summary: 'Fix any of the following: no name' })),
+    ...serious.map(rule => ({ rule, impact: 'serious', help: `Help for ${rule}`, nodes: 1, inShadowDom: 0, targets: ['a'], summary: '' })),
+  ] },
+})
+const GOOD_NAMED = GOOD.replace('>Save<', '>Save changes<')
+
+test('a critical accessibility finding earns a retry, and the fixed answer is kept', async () => {
+  let n = 0
+  const renderCheck = async () => (++n === 1 ? a11yRender({ critical: ['button-name'] }) : a11yRender())
+  const call = scripted([reply({ code: GOOD }), reply({ code: GOOD_NAMED })])
+  const r = await generateScreen({ description: 'x', catalog, validator, callModel: call, renderCheck, maxRetries: 3 })
+  assert.equal(call.calls.length, 2)
+  const feedback = call.calls[1].at(-1).content[0].text
+  assert.match(feedback, /critical accessibility ones \(WCAG A\/AA, found by axe-core\)/)
+  assert.match(feedback, /accessibility: Help for button-name \(axe button-name, critical, WCAG A\/AA\) on 1 element: button\. Fix any of the following: no name/)
+  assert.doesNotMatch(feedback, /leaves out props/)
+  assert.equal(r.ok, true)
+  assert.equal(r.code, GOOD_NAMED)
+  assert.equal(r.chosenAttempt, 2)
+  assert.equal(r.attempts[0].warnings, 1)
+})
+
+test('each critical accessibility rule is sent back once: a finding that stays ends the retries', async () => {
+  const renderCheck = async () => a11yRender({ critical: ['button-name'] })
+  const call = scripted([reply({ code: GOOD }), reply({ code: GOOD_NAMED }), reply({ code: GOOD })])
+  const r = await generateScreen({ description: 'x', catalog, validator, callModel: call, renderCheck, maxRetries: 3 })
+  assert.equal(call.calls.length, 2)
+  assert.equal(r.ok, true)
+  assert.deepEqual(r.violations.map(v => v.rule), ['accessibility'])
+})
+
+test('serious findings, and critical ones inside a component\'s shadow root, are reported but not sent back', async () => {
+  for (const found of [{ serious: ['target-size'] }, { critical: ['button-name'], inShadowDom: 1 }]) {
+    const call = scripted([reply({ code: GOOD })])
+    const r = await generateScreen({ description: 'x', catalog, validator, callModel: call, renderCheck: async () => a11yRender(found), maxRetries: 3 })
+    assert.equal(call.calls.length, 1, JSON.stringify(found))
+    assert.equal(r.ok, true)
+    assert.equal(r.render.accessibility.violations.length, 1)
+  }
+  assert.deepEqual(accessibilityWarnings(null), [])
+  assert.deepEqual(accessibilityWarnings(a11yRender({ critical: ['image-alt', 'label'], serious: ['color-contrast'] }).accessibility).map(w => w.axeRule), ['image-alt', 'label'])
 })

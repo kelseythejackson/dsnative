@@ -212,6 +212,18 @@ node bin/dsnative.js eval evals/primer.json --max-cost=5                        
 5. The final code is bundled with esbuild, wrapped in the system's providers, and mounted in
    headless Chromium; uncaught errors, React console errors, empty renders and renders that
    don't finish within 10 seconds are reported.
+6. A screen that rendered cleanly is checked for accessibility with
+   [axe-core](https://github.com/dequelabs/axe-core) against WCAG 2.0–2.2 A and AA, shadow DOM
+   included. Rules about a whole document (its title, `lang`, skip links) are off, since a screen
+   is a fragment of a page. Findings are listed by rule and impact in the CLI output, the result
+   JSON (`render.accessibility`), the studio and the eval report. They don't fail the render.
+   Critical findings on the screen's own elements (a button or field with no name, an image
+   with no text alternative) go back to the model as warnings that earn a retry, each rule once:
+   if the next answer still breaks it, the cause is likely in the library, and the loop moves
+   on. Findings inside a component's shadow root, and serious or lesser ones, are only
+   reported. The best attempt is kept, so a retry never trades compliance for accessibility.
+   axe finds only what a machine can detect (missing names and labels, contrast, ARIA misuse);
+   a screen with no findings still needs a person to check it.
 
 For a web component library the prompt lists elements with their attributes, slots and
 placement rules, the allowed native elements, and the utility classes folded into families

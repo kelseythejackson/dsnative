@@ -205,7 +205,7 @@ test('eval: grades every case, writes results.json and report.md, and runs only 
   assert.deepEqual(results.map(x => x.id), ['save', 'booking'])
   assert.equal(summary.complianceAfterRetries.count, 2)
   assert.deepEqual(summary.gapCases, { correct: 1, reported: 1, of: 1 })
-  assert.match(fs.readFileSync(path.join(evalDir, 'report.md'), 'utf8'), /\| booking \| gap \| yes \| yes \| 1 \(0\) \| yes \| yes \| partial \|/)
+  assert.match(fs.readFileSync(path.join(evalDir, 'report.md'), 'utf8'), /\| booking \| gap \| yes \| yes \| 1 \(0\) \| yes \| 0 \| yes \| partial \|/)
 })
 
 test('eval --baseline: one attempt per case, without the catalog in the prompt', async () => {

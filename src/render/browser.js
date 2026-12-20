@@ -6,12 +6,24 @@
 // The screen runs in a real browser page, not in Node: generated or edited code has no route to
 // the file system, the environment or child processes. Every network request from the page is
 // refused, and a render that does not finish in time (an endless loop) is cut off.
+//
+// A screen that renders cleanly is then checked for accessibility with axe-core, against
+// WCAG 2.x A and AA, in the same page.
+import { createRequire } from 'node:module'
 import { chromium } from 'playwright-core'
 import { chromiumPath } from '../names.js'
 import { EnvironmentError, environmentFailure } from '../environment.js'
 
 // Console errors that say nothing about the generated code.
 const IGNORED_CONSOLE = [/act\(\.\.\.\)/, /Failed to load resource/, /Download the React DevTools/]
+
+// WCAG 2.0-2.2, levels A and AA. A screen is a fragment of a page, so the rules about the whole
+// document (its title, language, skip links) are off: the app around it supplies those.
+const A11Y_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
+const A11Y_PAGE_RULES = ['document-title', 'html-has-lang', 'bypass', 'meta-viewport', 'meta-refresh']
+const A11Y_TARGETS_SHOWN = 3
+let axeSource = null
+const loadAxe = () => (axeSource ??= createRequire(import.meta.url)('axe-core').source)
 
 const IDLE_CLOSE_MS = 60_000
 let browserPromise = null
@@ -67,7 +79,10 @@ const withTimeout = (promise, ms, label) => {
 
 /**
  * renderInBrowser({ body, headScripts, scripts, rootId, waitMs, timeoutMs, startedAt })
- * -> { ok, rendered, errors, warnings, textLength, htmlLength, ms }
+ * -> { ok, rendered, errors, warnings, accessibility, textLength, htmlLength, ms }
+ * `accessibility` is { violations: [{ rule, impact, help, helpUrl, nodes, inShadowDom, targets, summary }], ms }
+ * for a screen that rendered without errors, { error } if axe itself failed, and null otherwise.
+ * Accessibility problems are reported; they don't make the render fail.
  * When the browser can't start, the result also has `environment: true`: the screen wasn't checked.
  * `body` is the page's body markup; `headScripts` load in <head>, as a page includes a
  * custom-element library: each a string, or { content, defer } to run once the page is parsed
@@ -120,7 +135,8 @@ export async function renderInBrowser({ body = '<div id="root"></div>', headScri
       .map(m => ({ kind: 'console', message: m.length > 400 ? m.slice(0, 397) + '...' : m }))
     const rendered = measured.htmlLength > 0
     if (!rendered && !errors.length) errors.push({ kind: 'empty', message: 'The screen rendered nothing.' })
-    return { ok: errors.length === 0, rendered, errors: dedupe(errors), warnings: dedupe(warnings), textLength: measured.text.length, htmlLength: measured.htmlLength, ms: Date.now() - t0 }
+    const accessibility = rendered && !errors.length ? await checkAccessibility(page, rootId, timeoutMs) : null
+    return { ok: errors.length === 0, rendered, errors: dedupe(errors), warnings: dedupe(warnings), accessibility, textLength: measured.text.length, htmlLength: measured.htmlLength, ms: Date.now() - t0 }
   } catch (e) {
     timedOut = !!e.timeout
     errors.push({ kind: e.timeout ? 'timeout' : 'script', message: e.message })
@@ -132,6 +148,45 @@ export async function renderInBrowser({ body = '<div id="root"></div>', headScri
     if (timedOut) await closeBrowser() // start the next render with a fresh browser
     active--
     scheduleIdleClose()
+  }
+}
+
+/**
+ * Runs axe-core on the rendered screen (the `rootId` element, shadow roots included).
+ * @param {import('playwright-core').Page} page
+ * @param {string} rootId
+ * @param {number} timeoutMs
+ */
+async function checkAccessibility(page, rootId, timeoutMs) {
+  const t0 = Date.now()
+  try {
+    const violations = await withTimeout((async () => {
+      await page.addScriptTag({ content: loadAxe() })
+      return page.evaluate(async ({ id, tags, off, shown }) => {
+        const axe = /** @type {any} */ (window).axe
+        const result = await axe.run(document.getElementById(id) || document.body, {
+          runOnly: { type: 'tag', values: tags },
+          rules: Object.fromEntries(off.map(r => [r, { enabled: false }])),
+          resultTypes: ['violations'],
+        })
+        return result.violations.map(v => ({
+          rule: v.id,
+          impact: v.impact,
+          help: v.help,
+          helpUrl: v.helpUrl,
+          nodes: v.nodes.length,
+          // Inside a component's shadow root: the library's markup, not the screen's.
+          inShadowDom: v.nodes.filter(n => n.target.some(t => Array.isArray(t))).length,
+          targets: v.nodes.slice(0, shown).map(n => n.target.flat().join(' ')),
+          summary: (v.nodes[0]?.failureSummary || '').replace(/\s+/g, ' ').trim().slice(0, 300),
+        }))
+      }, { id: rootId, tags: A11Y_TAGS, off: A11Y_PAGE_RULES, shown: A11Y_TARGETS_SHOWN })
+    })(), timeoutMs, `The accessibility check did not finish within ${timeoutMs / 1000}s.`)
+    const order = { critical: 0, serious: 1, moderate: 2, minor: 3 }
+    violations.sort((a, b) => (order[a.impact] ?? 4) - (order[b.impact] ?? 4) || a.rule.localeCompare(b.rule))
+    return { violations, ms: Date.now() - t0 }
+  } catch (e) {
+    return { error: e.message, ms: Date.now() - t0 }
   }
 }
 
