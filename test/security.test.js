@@ -166,3 +166,51 @@ test('studio and catalog report load no fonts or files from other hosts', async 
   assertNoRemoteLoads((await request('/')).body, 'studio')
   assertNoRemoteLoads(renderCatalogReport(ws.catalog), 'catalog report')
 })
+
+test('studio: text split across request chunks arrives intact', async () => {
+  const { port } = new URL(studio.url)
+  const body = Buffer.from(JSON.stringify({ code: OK_SCREEN.replace('tone="brand"', 'tone="café ✓"') }))
+  const cut = body.indexOf(0xc3) + 1 // inside "é"
+  const res = await new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port, path: '/api/check', method: 'POST', headers: { host: `localhost:${port}`, 'content-type': 'application/json', 'content-length': body.length, 'x-dsnative-token': studio.token } }, r => {
+      let data = ''
+      r.setEncoding('utf8')
+      r.on('data', c => { data += c })
+      r.on('end', () => resolve(JSON.parse(data)))
+    })
+    req.on('error', reject)
+    req.write(body.subarray(0, cut))
+    setTimeout(() => req.end(body.subarray(cut)), 100)
+  })
+  const v = res.validation.violations.find(x => x.rule === 'invalid-prop-value')
+  assert.ok(v, JSON.stringify(res.validation.violations))
+  assert.match(v.message, /café ✓/)
+})
+
+test('studio: the preview page is sandboxed even when opened in a tab of its own', async () => {
+  const r = JSON.parse((await request('/api/check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: checkBody })).body)
+  const csp = (await request(`/preview/${r.preview.hash}`)).headers['content-security-policy']
+  assert.match(csp, /(^|; )sandbox allow-scripts(;|$)/)
+  assert.doesNotMatch(csp, /allow-same-origin/)
+})
+
+test('studio: only the most recently used previews are kept', async () => {
+  const small = await startStudio({ catalog: ws.catalog, projectRoot: ws.projectRoot, outDir: ws.outDir, policy: ws.policy, port: 0, maxPreviews: 2, callModel: async () => { throw new Error('no model in tests') } })
+  const { port } = new URL(small.url)
+  const get = p => fetch(small.url + p).then(r => r.status)
+  const check = async label => {
+    const res = await fetch(`${small.url}/api/check`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-dsnative-token': small.token, origin: `http://localhost:${port}` }, body: JSON.stringify({ code: OK_SCREEN.replace('Save', label) }) })
+    return (await res.json()).preview.hash
+  }
+  try {
+    const a = await check('A')
+    const b = await check('B')
+    assert.equal(await get(`/preview/${a}.js`), 200) // A is now the most recent
+    const c = await check('C') // so B is dropped
+    assert.equal(await get(`/preview/${b}`), 404)
+    assert.equal(await get(`/preview/${a}`), 200)
+    assert.equal(await get(`/preview/${c}.css`), 200)
+    assert.equal(await check('B'), b) // rebuilt on demand, at the same address
+    assert.equal(await get(`/preview/${b}`), 200)
+  } finally { await small.close() }
+})

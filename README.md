@@ -334,9 +334,9 @@ treats it that way.
   above. Preview addresses are keyed with the same token, so they can't be guessed from code.
 - **Closing the tab stops a generation.** When the browser disconnects, the model call in
   flight is aborted and no retry follows, so nothing more is paid for.
-- **Previews are sandboxed.** The preview frame has `sandbox="allow-scripts"` (an opaque
-  origin) and a policy that blocks fetch, XHR and WebSockets, so a screen can't call the
-  studio's API.
+- **Previews are sandboxed.** The preview page's policy puts it in a sandbox with an opaque
+  origin, in the studio's frame and when opened in a tab of its own, and blocks fetch, XHR and
+  WebSockets, so a screen can't call the studio's API.
 
 What leaves your machine: generation sends the catalog-based system prompt and your screen
 description to the Claude API with your own credentials. Validation and rendering make no

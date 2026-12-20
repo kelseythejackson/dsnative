@@ -13,7 +13,7 @@ import { fontStyle } from '../fonts.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 
-export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400, model, effort = 'medium', maxRetries = 3, callModel, log = () => {} }) {
+export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400, model, effort = 'medium', maxRetries = 3, callModel, maxPreviews = 20, log = () => {} }) {
   const screensDir = path.join(outDir, 'screens')
   const evalRoot = path.join(outDir, 'eval')
   const pipelines = {}
@@ -22,7 +22,15 @@ export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400,
   const langOf = lang => (adapter.langs.includes(lang) ? lang : adapter.defaultLang)
   const pipelineFor = lang => (pipelines[lang] ||= createPipeline({ catalog, projectRoot, policy, lang, model, effort, maxRetries, callModel }))
   const validator = createValidator({ catalog, projectRoot, policy })
-  const bundles = new Map() // hash -> { js, css, errors }
+  // hash -> { js, css, errors }. A React preview bundles the whole design system unminified
+  // (megabytes each), so only the most recently used are kept; an evicted one is rebuilt when
+  // its screen is opened again.
+  const bundles = new Map()
+  const usePreview = hash => {
+    const b = bundles.get(hash)
+    if (b) { bundles.delete(hash); bundles.set(hash, b) } // most recent last
+    return b
+  }
   let busy = false
   // Every API call must carry this token, which only the link the CLI prints contains. The
   // Host, Origin and Sec-Fetch checks below already stop pages in the browser; the token also
@@ -39,8 +47,12 @@ export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400,
   async function previewFor(code, lang) {
     // Keyed with the token, so a preview's address cannot be worked out from its code.
     const hash = crypto.createHmac('sha256', token).update(lang + '\0' + code).digest('hex').slice(0, 16)
-    if (!bundles.has(hash)) bundles.set(hash, await adapter.preview(code, { catalog, projectRoot, lang, providers: policy?.previewProviders }))
-    const b = bundles.get(hash)
+    let b = usePreview(hash)
+    if (!b) {
+      b = await adapter.preview(code, { catalog, projectRoot, lang, providers: policy?.previewProviders })
+      bundles.set(hash, b)
+      for (const old of bundles.keys()) { if (bundles.size <= maxPreviews) break; bundles.delete(old) }
+    }
     return { hash, buildErrors: b.errors }
   }
 
@@ -82,12 +94,18 @@ export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400,
     res.end(type === 'application/json' ? JSON.stringify(body) : body)
   }
   const readBody = req => new Promise((resolve, reject) => {
-    let data = ''
+    // Decoded once at the end: a character split across two chunks would otherwise be garbled.
+    const chunks = []
+    let bytes = 0
     req.on('data', c => {
-      data += c
-      if (data.length > 2e6) { reject(Object.assign(new Error('Request body too large.'), { status: 413 })); req.destroy() }
+      chunks.push(c)
+      bytes += c.length
+      if (bytes > 2e6) { reject(Object.assign(new Error('Request body too large.'), { status: 413 })); req.destroy() }
     })
-    req.on('end', () => { try { resolve(data ? JSON.parse(data) : {}) } catch { reject(Object.assign(new Error('Request body is not valid JSON.'), { status: 400 })) } })
+    req.on('end', () => {
+      const data = Buffer.concat(chunks).toString('utf8')
+      try { resolve(data ? JSON.parse(data) : {}) } catch { reject(Object.assign(new Error('Request body is not valid JSON.'), { status: 400 })) }
+    })
   })
 
   // The studio listens on loopback only, but a page open in the user's browser can still send
@@ -191,16 +209,18 @@ export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400,
 
       const m = url.pathname.match(/^\/preview\/([0-9a-f]{16})(\.js|\.css)?$/)
       if (req.method === 'GET' && m) {
-        const b = bundles.get(m[1])
+        const b = usePreview(m[1])
         if (!b) return send(res, 404, 'Preview expired; reload the screen.', 'text/plain')
         if (m[2] === '.js') return send(res, 200, b.js, 'text/javascript; charset=utf-8')
         if (m[2] === '.css') return send(res, 200, b.css, 'text/css; charset=utf-8')
-        // The studio frames this page with sandbox="allow-scripts" (an opaque origin, so the
-        // screen cannot call the studio's API with its cookies or origin), and the policy below
-        // also blocks fetch, XHR, WebSocket and beacons from the screen's code.
+        // The page runs in a sandbox with an opaque origin, so the screen cannot call the
+        // studio's API with its origin, nor read what the studio keeps for its own pages. The
+        // studio's frame asks for that with sandbox="allow-scripts"; the policy's own sandbox
+        // also covers the page opened in a tab of its own ("Open"). It blocks fetch, XHR,
+        // WebSocket and beacons from the screen's code too.
         const studioOrigin = `http://${req.headers.host}`
         return send(res, 200, previewHtml(m[1], b, studioOrigin), 'text/html; charset=utf-8', {
-          'content-security-policy': "connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'",
+          'content-security-policy': "sandbox allow-scripts; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'",
         })
       }
 
