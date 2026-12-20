@@ -373,7 +373,7 @@ React and Primer are dev dependencies used by the tests and the Primer scripts.
 
 ```sh
 npm test
-npm pack --dry-run          # check the file list
+npm run smoke:pack          # pack, install into an empty project, run the CLI there
 npm publish                 # the first release goes out as 0.1.0
 npm version patch           # later releases: bumps the version, commits and tags it
 npm publish
