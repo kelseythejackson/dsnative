@@ -7,8 +7,7 @@ import path from 'node:path'
 import { globFiles } from './files.js'
 import { extractTokens } from './tokens.js'
 import { adapterForConfig } from '../adapters/index.js'
-
-export const SCHEMA_VERSION = 2
+import { SCHEMA_VERSION } from '../catalog.js'
 
 /**
  * An adapter's extractCatalog(config) returns { designSystem, policy, components, hooks,

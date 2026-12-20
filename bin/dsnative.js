@@ -3,12 +3,14 @@
 // Commands, flags and help text are defined in src/cli/args.js; see `dsnative --help`.
 import fs from 'node:fs'
 import path from 'node:path'
-import { detectConfig, loadConfig } from '../src/config.js'
+import { detectConfig, loadConfig, readConfig } from '../src/config.js'
+import { readCatalog } from '../src/catalog.js'
+import { readJsonFile } from '../src/json-file.js'
 import { buildCatalog, writeCatalog } from '../src/ingest/index.js'
 import { writeCatalogReport } from '../src/report/catalog-report.js'
 import { createValidator, formatViolations } from '../src/validate/index.js'
 import { adapterForCatalog } from '../src/adapters/index.js'
-import { createPipeline, loadCatalog, slugify, writeResult } from '../src/pipeline.js'
+import { createPipeline, slugify, writeResult } from '../src/pipeline.js'
 import { ensureWorkspace, sameTarget, writeDetectedConfig } from '../src/workspace.js'
 import { workspaceDir, configFile } from '../src/names.js'
 import { parseCommandLine, helpText, UsageError } from '../src/cli/args.js'
@@ -32,7 +34,7 @@ function getConfig(target) {
   if (target) {
     const { raw, notes } = detectConfig(target, cwd)
     for (const n of notes) console.log(`  · ${n}`)
-    const previous = fs.existsSync(configPath) ? JSON.parse(fs.readFileSync(configPath, 'utf8')) : null
+    const previous = fs.existsSync(configPath) ? readJsonFile(configPath) : null
     const projectRoot = path.dirname(configPath)
     // An existing config is kept for the same target; another target means another design
     // system, so its settings are detected afresh (the old file is kept as .bak).
@@ -45,6 +47,13 @@ function getConfig(target) {
   }
   if (!fs.existsSync(configPath)) throw new Error('No dsnative.config.json. Run: dsnative init <package-or-path>')
   return loadConfig(configPath)
+}
+
+/** Policy edits in the config, if there is one. A config named with --config has to exist. */
+function readPolicy() {
+  if (fs.existsSync(configPath)) return readConfig(configPath)
+  if (flags.config) throw new Error(`No config at ${flags.config}.`)
+  return {}
 }
 
 async function main() {
@@ -77,11 +86,10 @@ async function main() {
   }
   if (cmd === 'validate') {
     const catalogPath = path.resolve(cwd, flags.catalog || path.join(outDir, 'catalog.json'))
-    if (!fs.existsSync(catalogPath)) throw new Error(`No catalog at ${path.relative(cwd, catalogPath)}. Run: dsnative ingest <package-or-path>`)
-    const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'))
+    const catalog = readCatalog(catalogPath)
     const projectRoot = fs.existsSync(configPath) ? path.dirname(configPath) : cwd
     // Policy edits in dsnative.config.json apply without re-ingesting.
-    const policy = fs.existsSync(configPath) ? JSON.parse(fs.readFileSync(configPath, 'utf8')) : {}
+    const policy = readPolicy()
     const validator = createValidator({ catalog, projectRoot, typecheck: !flags['no-types'], policy })
     const adapter = adapterForCatalog(catalog)
     const langOf = file => { const ext = path.extname(file).slice(1); return adapter.langs.includes(ext) ? ext : adapter.defaultLang }
@@ -101,9 +109,9 @@ async function main() {
   }
   if (cmd === 'generate') {
     const description = positional.join(' ').trim()
-    const catalog = loadCatalog(path.resolve(cwd, flags.catalog || path.join(outDir, 'catalog.json')))
+    const catalog = readCatalog(path.resolve(cwd, flags.catalog || path.join(outDir, 'catalog.json')))
     const projectRoot = fs.existsSync(configPath) ? path.dirname(configPath) : cwd
-    const policy = fs.existsSync(configPath) ? JSON.parse(fs.readFileSync(configPath, 'utf8')) : {}
+    const policy = readPolicy()
     const pipeline = createPipeline({
       catalog, projectRoot, policy, lang: flags.tsx ? 'tsx' : undefined, model: flags.model, effort: flags.effort,
       maxRetries: flags['max-retries'], render: !flags['no-render'],
@@ -125,14 +133,14 @@ async function main() {
   }
   if (cmd === 'eval') {
     const file = positional[0]
-    const spec = JSON.parse(fs.readFileSync(path.resolve(cwd, file), 'utf8'))
+    const spec = readJsonFile(path.resolve(cwd, file))
     const only = flags.only ? new Set(flags.only.split(',').map(id => id.trim()).filter(Boolean)) : null
     const unknown = [...(only || [])].filter(id => !spec.cases.some(c => c.id === id))
     if (unknown.length || only?.size === 0) throw new UsageError(`--only names no such case: ${unknown.join(', ') || '(empty)'}. Cases: ${spec.cases.map(c => c.id).join(', ')}`)
     const cases = spec.cases.filter(c => !only || only.has(c.id))
-    const catalog = loadCatalog(path.resolve(cwd, flags.catalog || path.join(outDir, 'catalog.json')))
+    const catalog = readCatalog(path.resolve(cwd, flags.catalog || path.join(outDir, 'catalog.json')))
     const projectRoot = fs.existsSync(configPath) ? path.dirname(configPath) : cwd
-    const policy = fs.existsSync(configPath) ? JSON.parse(fs.readFileSync(configPath, 'utf8')) : {}
+    const policy = readPolicy()
     const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
     const evalDir = path.join(outDir, 'eval', stamp)
     console.log(`Running ${cases.length} cases → ${path.relative(cwd, evalDir)}`)

@@ -345,7 +345,9 @@ Fontsource packages, SIL Open Font License), so opening them sends nothing anywh
 
 ## Policy defaults (`dsnative.config.json`)
 
-Every key is optional; edits apply to `dsnative validate` without re-ingesting.
+Every policy key is optional; edits apply to `dsnative validate` without re-ingesting. An unknown
+key, or a value of the wrong type, is an error that names it, so a typo can't quietly switch a
+rule off.
 
 | Key | Default | Effect |
 |---|---|---|
@@ -359,6 +361,10 @@ Every key is optional; edits apply to `dsnative validate` without re-ingesting.
 | `allowStoryPropsOnOpenTypes` | `true` | on components whose types accept any prop (Primer's `Stack.Item`), props the library's stories use are allowed (`grow`); CSS-like names (`marginTop`) are not |
 | `propOverrides` | `{}` | extra props per component id, e.g. `{ "Stack.Item": ["grow"] }`; also silences type errors about them |
 | `includeExperimental` / `includeDeprecated` | `true` / `false` | |
+| `previewProviders` | detected | React: ids of the provider components wrapped around a rendered screen |
+| `escapeHatchAttributes` | `style` | web components: violations |
+| `inlineSvgIcons` | `true` | web components: inline SVG icons are allowed inside the library's elements |
+| `allowedClasses` | none | web components: class names to allow besides the library's utility classes |
 
 ## Releasing
 

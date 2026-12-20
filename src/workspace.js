@@ -3,16 +3,22 @@
 // design system's version changed.
 import fs from 'node:fs'
 import path from 'node:path'
-import { detectConfig, loadConfig } from './config.js'
-import { buildCatalog, writeCatalog, SCHEMA_VERSION } from './ingest/index.js'
+import { assertConfig, detectConfig, loadConfig } from './config.js'
+import { configKeysFor } from './config-schema.js'
+import { buildCatalog, writeCatalog } from './ingest/index.js'
+import { SCHEMA_VERSION, catalogProblem, readCatalog } from './catalog.js'
+import { readJsonFile } from './json-file.js'
 import { writeCatalogReport } from './report/catalog-report.js'
 import { resolvePackage } from './ingest/resolve.js'
 import { workspaceDir, configFile } from './names.js'
 
 export function staleReason({ catalogPath, configPath, config, projectRoot }) {
   if (!fs.existsSync(catalogPath)) return 'no catalog yet'
-  const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'))
-  if (catalog.schemaVersion !== SCHEMA_VERSION) return 'catalog format changed'
+  // A catalog is generated, so a damaged one is rebuilt rather than reported.
+  let catalog
+  try { catalog = readJsonFile(catalogPath) } catch { return 'the catalog file is damaged' }
+  if (catalog?.schemaVersion !== undefined && catalog.schemaVersion !== SCHEMA_VERSION) return 'catalog format changed'
+  if (catalogProblem(catalog)) return 'the catalog file is damaged'
   if (fs.existsSync(configPath) && fs.statSync(configPath).mtimeMs > fs.statSync(catalogPath).mtimeMs) return 'config changed since the catalog was built'
   if (config?.target) {
     const src = path.relative(projectRoot, path.resolve(projectRoot, config.target)) || '.'
@@ -43,7 +49,13 @@ const DETECTED_FIELDS = ['framework', 'stories', 'docs', 'tokens', 'companionPac
 export function writeDetectedConfig({ configPath, detected, previous, projectRoot }) {
   const { baseDir, ...toWrite } = detected.raw
   const same = previous && sameTarget(previous.target, toWrite.target, projectRoot)
-  if (same) for (const k of Object.keys(previous)) if (!DETECTED_FIELDS.includes(k)) toWrite[k] = previous[k]
+  if (same) {
+    // Edits about to be carried over must be sound; nothing is written otherwise.
+    assertConfig(previous, configPath)
+    // A design system that changed framework leaves the old framework's settings behind.
+    const keys = configKeysFor(toWrite.framework)
+    for (const k of Object.keys(previous)) if (!DETECTED_FIELDS.includes(k) && Object.hasOwn(keys, k)) toWrite[k] = previous[k]
+  }
   const replaced = previous && !same ? previous.target || '(no target)' : null
   if (replaced) fs.copyFileSync(configPath, configPath + '.bak')
   fs.writeFileSync(configPath, JSON.stringify(toWrite, null, 2) + '\n')
@@ -56,7 +68,7 @@ export function writeDetectedConfig({ configPath, detected, previous, projectRoo
  */
 export async function ensureWorkspace({ target, cwd = process.cwd(), outDir = workspaceDir(cwd), configPath = configFile(cwd), force = false, log = () => {} }) {
   const projectRoot = path.dirname(configPath)
-  let raw = fs.existsSync(configPath) ? JSON.parse(fs.readFileSync(configPath, 'utf8')) : null
+  let raw = fs.existsSync(configPath) ? readJsonFile(configPath) : null
   if (!raw || (target && !sameTarget(raw.target, target, projectRoot)) || force) {
     if (!target) throw new Error('No dsnative.config.json here. Pass the design system to use: a package name or path.')
     log(`Detecting settings for ${target}…`)
@@ -66,6 +78,7 @@ export async function ensureWorkspace({ target, cwd = process.cwd(), outDir = wo
     log(`  · Wrote ${path.relative(cwd, configPath)}${written.replaced ? ` (it was for ${written.replaced}; the old one is in ${path.basename(configPath)}.bak)` : ''}`)
     raw = written.raw
   }
+  assertConfig(raw, configPath)
   const catalogPath = path.join(outDir, 'catalog.json')
   const reason = force ? 'rebuild requested' : staleReason({ catalogPath, configPath, config: raw, projectRoot })
   let rebuilt = false
@@ -77,6 +90,6 @@ export async function ensureWorkspace({ target, cwd = process.cwd(), outDir = wo
     writeCatalogReport(catalog, path.join(outDir, 'catalog.html'))
     rebuilt = true
   }
-  const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'))
+  const catalog = readCatalog(catalogPath)
   return { catalog, catalogPath, policy: raw, projectRoot, outDir, rebuilt }
 }
