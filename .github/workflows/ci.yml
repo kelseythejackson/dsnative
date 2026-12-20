@@ -16,35 +16,21 @@ concurrency:
 
 jobs:
   test:
-    name: Tests (Node ${{ matrix.node }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    name: Tests (${{ matrix.os }}, Node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        node: [22, 24]
+        include:
+          - { os: ubuntu-latest, node: 22 }
+          - { os: ubuntu-latest, node: 24 }
+          - { os: macos-latest, node: 22 }
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup
         with:
           node-version: ${{ matrix.node }}
-          cache: npm
-      - run: npm ci
-      # Headless Chromium for the render checks, cached per playwright-core version.
-      - name: Playwright version
-        id: pw
-        run: echo "version=$(node -p "require('playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v6
-        id: pw-cache
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
-      - name: Install headless Chromium
-        if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: npx playwright-core install --with-deps chromium-headless-shell
-      - name: Install Chromium system libraries
-        if: steps.pw-cache.outputs.cache-hit == 'true'
-        run: npx playwright-core install-deps chromium-headless-shell
       - run: npm test
 
   primer:
@@ -53,25 +39,22 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - name: Playwright version
-        id: pw
-        run: echo "version=$(node -p "require('playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v6
-        id: pw-cache
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
-      - name: Install headless Chromium
-        if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: npx playwright-core install --with-deps chromium-headless-shell
-      - name: Install Chromium system libraries
-        if: steps.pw-cache.outputs.cache-hit == 'true'
-        run: npx playwright-core install-deps chromium-headless-shell
+      - uses: ./.github/actions/setup
       # Primer's source (for its stories) at the installed version; the Primer tests skip without it.
       - run: npm run setup:primer
       - run: npm test
+
+  # The package as users get it: packed, installed into an empty project, and run there.
+  package:
+    name: Packed install (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+      # For the system libraries Chromium needs on Linux; the smoke test downloads its own browser.
+      - uses: ./.github/actions/setup
+      - run: npm run smoke:pack

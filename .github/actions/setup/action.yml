@@ -1,0 +1,33 @@
+name: Set up dsnative
+description: Node with the npm cache, dependencies, and headless Chromium for render checks (cached per playwright-core version).
+inputs:
+  node-version:
+    description: Node version
+    default: '22'
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: ${{ inputs.node-version }}
+        cache: npm
+    - run: npm ci
+      shell: bash
+    - name: Playwright version
+      id: pw
+      shell: bash
+      run: echo "version=$(node -p "require('playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@v6
+      id: pw-cache
+      with:
+        path: ${{ runner.os == 'macOS' && '~/Library/Caches/ms-playwright' || '~/.cache/ms-playwright' }}
+        key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.pw.outputs.version }}
+    - name: Install headless Chromium
+      if: steps.pw-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: npx playwright-core install ${{ runner.os == 'Linux' && '--with-deps' || '' }} chromium-headless-shell
+    # The cache holds the browser, not the system libraries Linux needs to run it.
+    - name: Install Chromium system libraries
+      if: steps.pw-cache.outputs.cache-hit == 'true' && runner.os == 'Linux'
+      shell: bash
+      run: npx playwright-core install-deps chromium-headless-shell
