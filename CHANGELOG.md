@@ -22,7 +22,8 @@ under that name still work.
   for up to three retries, renders the result in headless Chromium, and reports what the design
   system is missing as gaps.
 - `dsnative eval` runs a set of cases and grades them; `--baseline` runs the same cases without
-  the catalog for comparison. Eval sets for Primer, Carbon, Polaris and Minnow are included.
+  the catalog for comparison. Results are saved after every case, and `--max-cost` caps what a
+  run spends. Eval sets for Primer, Carbon, Polaris and Minnow are included.
 - `dsnative gallery` turns eval runs into a static site; `dsnative studio` and `dsnative run`
   open a local web UI to generate, edit, re-check and preview screens.
 - Policy settings in `dsnative.config.json` (escape hatches, allowed HTML, polymorphic values,

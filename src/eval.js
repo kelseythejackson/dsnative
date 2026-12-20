@@ -9,21 +9,50 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { createPipeline, writeResult } from './pipeline.js'
+import { createBudget } from './generate/index.js'
 
 /**
- * @param {import('./types.js').PipelineOptions & { cases: any[], outDir: string, concurrency?: number, log?: import('./types.js').Log }} options
+ * results.json and report.md are rewritten after every case, so a run that is stopped (Ctrl-C,
+ * a setup problem, the spending cap) keeps what it finished; `summary.complete` says whether
+ * every case ran. With `maxCostUsd`, no model call starts once the run has cost that much: cases
+ * not started are listed in `summary.notRun`, and a case stopped between attempts keeps its best
+ * attempt so far. Calls already in flight finish, so the total can pass the cap by at most one
+ * call per concurrent case.
+ * @param {import('./types.js').PipelineOptions & { cases: any[], outDir: string, concurrency?: number, maxCostUsd?: number, log?: import('./types.js').Log }} options
  */
-export async function runEval({ cases, catalog, projectRoot, outDir, policy, lang, model, effort, maxRetries = 3, concurrency = 3, log = _ => {}, callModel, baseline = false }) {
+export async function runEval({ cases, catalog, projectRoot, outDir, policy, lang, model, effort, maxRetries = 3, concurrency = 3, maxCostUsd, log = _ => {}, callModel, baseline = false }) {
   if (baseline) maxRetries = 0
+  const budget = maxCostUsd === undefined ? null : createBudget(model, maxCostUsd)
   const pipeline = createPipeline({ catalog, projectRoot, policy, lang, model, effort, maxRetries, callModel, baseline })
   const results = new Array(cases.length)
+  let stopped = null
+  const save = () => {
+    const done = results.filter(Boolean)
+    const summary = {
+      ...summarize(done, model, baseline),
+      complete: done.length === cases.length,
+      planned: cases.length,
+      notRun: cases.filter((c, i) => !results[i]).map(c => c.id),
+      ...(budget ? { maxCostUsd } : {}),
+      ...(stopped ? { stoppedBy: stopped } : {}),
+    }
+    fs.mkdirSync(outDir, { recursive: true })
+    writeAtomic(path.join(outDir, 'results.json'), JSON.stringify({ summary, results: done }, null, 2))
+    writeAtomic(path.join(outDir, 'report.md'), renderReport(summary, done))
+    return { summary, results: done }
+  }
   const runCase = async i => {
     const c = cases[i]
+    if (budget?.exhausted) { stopped ||= 'budget'; return }
     log(`  · ${c.id}: running${i === 0 ? ' (warms the prompt cache)' : ''}\n`)
-    const r = await pipeline.run(c.prompt)
+    const r = await pipeline.run(c.prompt, { budget })
+    // Another case used up the budget before this one's first call: it didn't run.
+    if (r.budgetStopped && !r.attempts.length) { stopped ||= 'budget'; log(`  · ${c.id}: not run, spending cap reached\n`); return }
     const files = writeResult(r, { dir: path.join(outDir, 'screens'), name: c.id, lang: pipeline.lang, description: c.prompt })
     const g = results[i] = grade(c, r, files)
-    log(`  · ${c.id}: ${g.finalCompliant ? 'valid' : 'NOT VALID'} after ${g.attempts}, render ${g.renders ? 'ok' : 'FAILED'}${c.kind === 'gap' ? `, gap ${g.gapReported ? 'named' : 'NOT NAMED'}` : g.gaps.length ? `, ${g.gaps.length} gap(s) reported` : ''}\n`)
+    if (r.budgetStopped) stopped ||= 'budget'
+    log(`  · ${c.id}: ${g.finalCompliant ? 'valid' : 'NOT VALID'} after ${g.attempts}, render ${g.renders ? 'ok' : 'FAILED'}${c.kind === 'gap' ? `, gap ${g.gapReported ? 'named' : 'NOT NAMED'}` : g.gaps.length ? `, ${g.gaps.length} gap(s) reported` : ''}${r.budgetStopped ? ' (spending cap reached)' : ''}\n`)
+    save()
   }
   // A setup problem rejects before the first model call, so it ends the run here.
   try {
@@ -32,11 +61,22 @@ export async function runEval({ cases, catalog, projectRoot, outDir, policy, lan
     let next = 1
     const worker = async () => { while (next < cases.length) await runCase(next++) }
     await Promise.all(Array.from({ length: Math.max(0, Math.min(concurrency, cases.length - 1)) }, worker))
-  } finally { await pipeline.dispose() }
-  const summary = summarize(results, model, baseline)
-  fs.writeFileSync(path.join(outDir, 'results.json'), JSON.stringify({ summary, results }, null, 2))
-  fs.writeFileSync(path.join(outDir, 'report.md'), renderReport(summary, results))
-  return { summary, results }
+  } catch (e) {
+    stopped = `error: ${e.message}`
+    throw e
+  } finally {
+    await pipeline.dispose()
+    save()
+  }
+  if (stopped === 'budget') log(`  Spending cap of $${maxCostUsd} reached at $${budget.spentUsd.toFixed(2)}.\n`)
+  return save()
+}
+
+// A reader (the studio, a gallery build) never sees half a file.
+function writeAtomic(file, text) {
+  const tmp = `${file}.${process.pid}.tmp`
+  fs.writeFileSync(tmp, text)
+  fs.renameSync(tmp, file)
 }
 
 function grade(c, r, files) {
@@ -87,7 +127,7 @@ function summarize(results, model, baseline) {
     gapCases: { correct: gap.filter(r => r.gapCorrect).length, reported: gap.filter(r => r.gapReported).length, of: gap.length },
     buildCasesWithGapsReported: build.filter(r => r.gaps.length).map(r => r.id),
     screensWithReactWarnings: results.filter(r => r.renderWarnings.length).map(r => r.id),
-    averageAttempts: Math.round(10 * results.reduce((a, r) => a + r.attempts, 0) / n) / 10,
+    averageAttempts: n ? Math.round(10 * results.reduce((a, r) => a + r.attempts, 0) / n) / 10 : 0,
     costUsd: Math.round(1000 * results.reduce((a, r) => a + (r.costUsd || 0), 0)) / 1000,
     seconds: Math.round(results.reduce((a, r) => a + r.seconds, 0)),
     errors: results.filter(r => r.error).map(r => `${r.id}: ${r.error}`),
@@ -98,6 +138,10 @@ function renderReport(s, results) {
   const yes = b => (b === null ? '–' : b ? 'yes' : '**no**')
   const lines = []
   lines.push(`# Eval report (${s.model}${s.baseline ? ', baseline: no catalog, one attempt' : ''})`, '')
+  if (!s.complete) {
+    const why = s.stoppedBy === 'budget' ? `the spending cap of $${s.maxCostUsd} was reached` : s.stoppedBy ? `it stopped (${s.stoppedBy})` : 'it is still running, or was interrupted'
+    lines.push(`**Incomplete:** ${s.cases} of ${s.planned} cases finished, because ${why}.${s.notRun.length ? ` Not run: ${s.notRun.join(', ')}.` : ''}`, '')
+  }
   lines.push(`- First-attempt compliance: **${s.firstAttemptCompliance.count}/${s.cases}** (${s.firstAttemptCompliance.pct}%)`)
   lines.push(`- Compliance after retries: **${s.complianceAfterRetries.count}/${s.cases}** (${s.complianceAfterRetries.pct}%)`)
   lines.push(`- Renders without errors: **${s.renders.count}/${s.renders.of}** screens with code (${s.renders.pct}%)`)

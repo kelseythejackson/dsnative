@@ -148,9 +148,10 @@ async function main() {
     const { summary } = await runEval({
       cases, catalog, projectRoot, outDir: evalDir, policy, lang: flags.tsx ? 'tsx' : undefined, model: flags.model,
       effort: flags.effort, maxRetries: flags['max-retries'],
-      concurrency: flags.concurrency, baseline: !!flags.baseline, log: m => process.stdout.write(m),
+      concurrency: flags.concurrency, maxCostUsd: flags['max-cost'], baseline: !!flags.baseline, log: m => process.stdout.write(m),
     })
     console.log(`\n${JSON.stringify(summary, null, 2)}\nReport: ${path.relative(cwd, path.join(evalDir, 'report.md'))}`)
+    if (!summary.complete) console.log(`Incomplete: ${summary.cases} of ${summary.planned} cases ran${summary.stoppedBy === 'budget' ? ' before the spending cap' : ''}. Not run: ${summary.notRun.join(', ')}`)
     return
   }
   if (cmd === 'gallery') {

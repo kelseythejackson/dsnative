@@ -29,12 +29,12 @@ export function createPipeline({ catalog, projectRoot, policy, lang, model, effo
     /**
      * Throws an EnvironmentError, before any model call, when screens can't be rendered here.
      * @param {string} description
-     * @param {{ onEvent?: (event: any) => void, signal?: AbortSignal }} [options]
+     * @param {{ onEvent?: (event: any) => void, signal?: AbortSignal, budget?: import('./generate/index.js').Budget }} [options]
      */
-    async run(description, { onEvent, signal } = {}) {
+    async run(description, { onEvent, signal, budget } = {}) {
       if (render) await checkSetup()
       const renderCheck = render ? code => renderHeadless(code, renderOpts) : null
-      const gen = await generateScreen({ description, catalog, validator, model, effort, lang, maxRetries, callModel: caller, policy, system, onEvent, renderCheck, signal })
+      const gen = await generateScreen({ description, catalog, validator, model, effort, lang, maxRetries, callModel: caller, policy, system, onEvent, renderCheck, signal, budget })
       // Code that never passed the validator was not rendered inside the loop; render it once
       // so the result still says whether it runs.
       if (render && !gen.stopped && gen.code.trim() && !gen.render) gen.render = await renderCheck(gen.code)
