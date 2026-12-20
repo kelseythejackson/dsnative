@@ -371,11 +371,29 @@ rule off.
 The package holds only `bin/`, `src/`, the README and the license (`files` in package.json);
 React and Primer are dev dependencies used by the tests and the Primer scripts.
 
+Releases are published by [the release workflow](.github/workflows/release.yml), never from a
+laptop. Pushing a version tag runs the full CI on that commit, publishes to npm with a
+[provenance statement](https://docs.npmjs.com/generating-provenance-statements) that ties the
+package to the workflow run and commit, and creates a GitHub release from the changelog.
+
+Version bumps go through a pull request like any change, then the merge commit on `main` is
+tagged:
+
 ```sh
-npm test
-npm run smoke:pack          # pack, install into an empty project, run the CLI there
-npm publish                 # the first release goes out as 0.1.0
-npm version patch           # later releases: bumps the version, commits and tags it
-npm publish
+git switch -c release-0.2.0
+npm version minor --no-git-tag-version     # or patch: package.json and package-lock.json
+# move the notes under "## [0.2.0] - <today's date>" in CHANGELOG.md, commit, open a PR, merge it
+git switch main && git pull
+git tag v0.2.0 && git push origin v0.2.0
 ```
 
+The workflow stops before publishing if the tag doesn't match `package.json`, the changelog
+section for the version is missing or still says Unreleased, or the commit isn't on `main`.
+`npm run smoke:pack` runs the packed-install check locally.
+
+For the first release, 0.1.0 is already in `package.json`: date its changelog heading in a pull
+request, then tag the merge commit as `v0.1.0`.
+
+npm access: the first publish needs an npm automation token as the repository secret `NPM_TOKEN`.
+Once the package exists, set up [trusted publishing](https://docs.npmjs.com/trusted-publishers)
+for this repository and `release.yml` on npmjs.com, then delete the token and the secret.
