@@ -42,6 +42,10 @@ than `dsnative.config.json`, or the installed version changed), generates, valid
 prints the result and opens it in the studio: the live screen beside its code, with violations,
 gaps and every attempt. `--no-studio` only prints; `--tsx` writes TSX.
 
+`dsnative --help` lists the commands and `dsnative <command> --help` its options. Values can follow
+a space or an equals sign (`--port 4500`, `--port=4500`). An unknown option, a missing value or a
+number out of range is an error before anything runs.
+
 ```sh
 npm start                            # the studio on its own (opens the link with its token)
 ```
