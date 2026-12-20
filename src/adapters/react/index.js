@@ -4,6 +4,7 @@ import { REACT_DEFAULTS, detectReactConfig } from './config.js'
 import { extractReactCatalog } from './catalog.js'
 import { createValidator } from './validate/index.js'
 import { buildSystemPrompt, buildUserPrompt, buildFeedbackPrompt } from './prompt.js'
+import { buildBaselinePrompt } from './baseline.js'
 import { bundleScreen, bundleScreenSet } from './bundle.js'
 import { renderReactScreen } from './render.js'
 
@@ -20,7 +21,7 @@ export default {
 
   extractCatalog: extractReactCatalog,
   createValidator,
-  prompts: { buildSystemPrompt, buildUserPrompt, buildFeedbackPrompt },
+  prompts: { buildSystemPrompt, buildUserPrompt, buildFeedbackPrompt, buildBaselinePrompt },
   render: renderReactScreen,
   /** React's console errors while rendering (bad nesting, missing keys): warnings worth a retry. */
   renderWarning: { rule: 'react-warning', label: 'React reported while rendering', retry: true },

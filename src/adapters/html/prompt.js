@@ -3,10 +3,21 @@
 // screen may use, and one on-system example per element family from the library's docs. The
 // rules section states the same policy the HTML validator enforces. Deterministic for a given
 // catalog and policy, so it caches.
+//
+// Large libraries repeat themselves: Carbon gives twenty fields the same invalid-text attribute,
+// Polaris gives every box the same spacing scale. Two sections say those things once:
+//   - value sets: a value list that is long or used by more than one attribute is printed in
+//     full once, as $name, and attribute types refer to it (never truncated);
+//   - shared attributes: an attribute that several elements take with the same type, default
+//     and meaning is described once; each element names it on a "shared:" line.
 import { resolveHtmlPolicy } from './validate.js'
 
 const MAX_EXAMPLE_CHARS = 1400
 const MAX_TYPE_CHARS = 110
+// A value list gets a name when it is longer than this and used more than once, or longer than
+// MAX_TYPE_CHARS at all; an attribute is shared when this many elements take it identically.
+const SET_MIN_CHARS = 48
+const SHARED_MIN = 3
 const BREAKPOINT = /@([a-z0-9]+)$/i
 
 function sentences(text, n = 1, max = 160) {
@@ -15,16 +26,106 @@ function sentences(text, n = 1, max = 160) {
   return s.length > max ? s.slice(0, max - 1) + '…' : s
 }
 
-function attributeSignature(p) {
-  let type
-  if (p.kind === 'boolean') type = 'boolean (present = on; leave it out for off)'
-  else if (p.kind === 'enum') type = p.values.map(v => JSON.stringify(String(v))).join(' | ')
-  else if (p.kind === 'number') type = 'number' + (p.values?.length ? ` | ${p.values.map(v => JSON.stringify(String(v))).join(' | ')}` : '')
-  else type = 'text'
+const valueList = p => (p.kind === 'enum' || p.kind === 'number') && p.values?.length ? p.values.map(v => JSON.stringify(String(v))).join(' | ') : null
+
+function attributeType(p, sets) {
+  if (p.kind === 'boolean') return 'boolean (present = on; leave it out for off)'
+  const list = valueList(p)
+  const named = list && sets.get(list)
+  if (p.kind === 'enum') return named ? `$${named}` : list
+  if (p.kind === 'number') return 'number' + (list ? ` | ${named ? `$${named}` : list}` : '')
+  return 'text'
+}
+
+function attributeHead(p, sets) {
+  let type = attributeType(p, sets)
   if (type.length > MAX_TYPE_CHARS) type = type.slice(0, MAX_TYPE_CHARS - 1) + '…'
   const def = p.default != null && p.default !== '' && p.kind !== 'boolean' ? ` = ${JSON.stringify(String(p.default).replace(/^'(.*)'$/, '$1'))}` : ''
-  const desc = sentences(p.description, 1, 110)
-  return `${p.name}: ${type}${def}${desc ? ` — ${desc}` : ''}`
+  return `${p.name}: ${type}${def}`
+}
+
+function attributeSignature(p, sets, desc = sentences(p.description, 1, 110)) {
+  return `${attributeHead(p, sets)}${desc ? ` — ${desc}` : ''}`
+}
+
+/**
+ * The value-set lines. A set that is mostly another named set (Polaris's icon attributes differ
+ * by a few dozen of 600 names) is written as that set plus and without the difference.
+ */
+export function valueSetLines(sets) {
+  const parsed = [...sets].map(([list, name]) => ({ name, list, values: list.split(' | ') }))
+  const lines = []
+  for (const [i, s] of parsed.entries()) {
+    let best = null
+    for (const base of parsed.slice(0, i)) {
+      if (base.via) continue
+      const inBase = new Set(base.values)
+      const inSet = new Set(s.values)
+      const plus = s.values.filter(v => !inBase.has(v))
+      const without = base.values.filter(v => !inSet.has(v))
+      const text = `values of $${base.name}${plus.length ? `, plus ${plus.join(' | ')}` : ''}${without.length ? `, without ${without.join(' | ')}` : ''}`
+      if (text.length < s.list.length / 2 && (!best || text.length < best.length)) best = text
+    }
+    if (best) s.via = true
+    lines.push(`- $${s.name}: ${best || s.list}`)
+  }
+  return lines
+}
+
+/**
+ * What the prompt says once instead of per element:
+ * { sets: Map(list text -> name), shared: Map(attribute name -> { head, desc, key }) }.
+ */
+export function planRepeats(components, policy) {
+  const escape = new Set(policy.escapeHatchAttributes)
+  const attrsOf = c => c.props.filter(p => !p.deprecated && !escape.has(p.name))
+
+  // Value lists: how often each appears, and under which attribute name first.
+  const lists = new Map()
+  for (const c of components) {
+    for (const p of attrsOf(c)) {
+      const list = valueList(p)
+      if (!list) continue
+      if (!lists.has(list)) lists.set(list, { count: 0, names: new Map() })
+      const l = lists.get(list)
+      l.count++
+      l.names.set(p.name, (l.names.get(p.name) || 0) + 1)
+    }
+  }
+  const sets = new Map()
+  const taken = new Set()
+  for (const [list, l] of [...lists].sort((a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0]))) {
+    if (!(list.length > MAX_TYPE_CHARS || (l.count > 1 && list.length > SET_MIN_CHARS))) continue
+    const base = [...l.names].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0]
+    let name = base
+    for (let i = 2; taken.has(name); i++) name = `${base}-${i}`
+    taken.add(name)
+    sets.set(list, name)
+  }
+
+  // Attributes several elements take with the same name, type and default. The shared entry
+  // carries a description only if most of them give it, so none written for one element (a
+  // card's children, a button's disabled) speaks for all; the others mostly say the same thing
+  // in other words. Where one name has several such variants, the most common is shared.
+  const byKey = new Map()
+  for (const c of components) {
+    for (const p of attrsOf(c)) {
+      const head = attributeHead(p, sets)
+      if (head.includes('…')) continue
+      if (!byKey.has(head)) byKey.set(head, { name: p.name, head, ids: new Set(), descs: new Map() })
+      const e = byKey.get(head)
+      e.ids.add(c.id)
+      const d = sentences(p.description, 1, 110)
+      if (d) e.descs.set(d, (e.descs.get(d) || 0) + 1)
+    }
+  }
+  const shared = new Map()
+  for (const e of [...byKey.values()].filter(e => e.ids.size >= SHARED_MIN).sort((a, b) => b.ids.size - a.ids.size || a.head.localeCompare(b.head))) {
+    if (shared.has(e.name)) continue
+    const [top, n] = [...e.descs].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0] || []
+    shared.set(e.name, { head: e.head, desc: n * 2 > e.ids.size ? top : '', key: e.head })
+  }
+  return { sets, shared }
 }
 
 /**
@@ -61,7 +162,7 @@ export function compactUtilities(names) {
   return { text: parts.join(', '), breakpoints: [...breakpoints].sort((a, b) => order.indexOf(a) - order.indexOf(b) || a.localeCompare(b)) }
 }
 
-function renderElement(c, catalog, policy) {
+function renderElement(c, catalog, policy, { sets, shared }) {
   const tag = c.tag || c.id
   const lines = []
   const notes = []
@@ -80,7 +181,11 @@ function renderElement(c, catalog, policy) {
   const escape = new Set(policy.escapeHatchAttributes)
   const attrs = c.props.filter(p => !p.deprecated && !escape.has(p.name))
   const overrides = policy.propOverrides?.[c.id] || []
-  if (attrs.length) lines.push('attributes:\n' + attrs.map(p => `- ${attributeSignature(p)}`).join('\n'))
+  const isShared = p => shared.get(p.name)?.key === attributeHead(p, sets)
+  const own = attrs.filter(p => !isShared(p))
+  const common = attrs.filter(isShared)
+  if (own.length) lines.push('attributes:\n' + own.map(p => `- ${attributeSignature(p, sets)}`).join('\n'))
+  if (common.length) lines.push(`shared: ${common.map(p => p.name).join(', ')}`)
   if (overrides.length) lines.push(`also allowed: ${overrides.join(', ')}`)
   const slots = (c.slots || []).map(s => `- ${s.name ? `"${s.name}"` : '(default)'}${s.description ? ` — ${sentences(s.description, 1, 110)}` : ''}`)
   if (slots.length) lines.push(`slots:\n${slots.join('\n')}`)
@@ -155,10 +260,22 @@ The only classes allowed. {a|b} lists a family's variants: ${fam}--{a|b} means $
 ${utilityText}`)
   }
 
+  const repeats = planRepeats(allowed, policy)
+  if (repeats.sets.size) {
+    out.push(`## Value sets
+An attribute type written $name takes exactly one value from that set. A set written as another set "plus" or "without" some values has exactly that set's values with those added or removed.
+${valueSetLines(repeats.sets).join('\n')}`)
+  }
+  if (repeats.shared.size) {
+    out.push(`## Shared attributes
+Attributes several elements take with the same type and meaning. An element's "shared:" line names the ones it takes; each works as described here.
+${[...repeats.shared.values()].map(e => `- ${e.head}${e.desc ? ` — ${e.desc}` : ''}`).join('\n')}`)
+  }
+
   out.push('## Elements')
   for (const key of [...groups.keys()].sort()) {
     const list = groups.get(key).sort((a, b) => (a.id === key ? -1 : b.id === key ? 1 : a.id.localeCompare(b.id)))
-    const block = list.map(c => renderElement(c, catalog, policy))
+    const block = list.map(c => renderElement(c, catalog, policy, repeats))
     const ex = pickExample(list, catalog)
     if (ex) block.push(`Example (from the library's docs):\n\`\`\`html\n${ex.code}\n\`\`\``)
     out.push(block.join('\n\n'))

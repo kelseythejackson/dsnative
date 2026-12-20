@@ -7,7 +7,8 @@
 //   dsnative generate "<description>"   generate, validate and render-check a screen
 //                                    (--tsx, --name=x, --max-retries=3, --effort=medium,
 //                                     --model=id, --no-render, --json)
-//   dsnative eval <cases.json>          run an eval set (--only=id,id, --concurrency=3)
+//   dsnative eval <cases.json>          run an eval set (--only=id,id, --concurrency=3;
+//                                    --baseline: no catalog, one attempt, for comparison)
 //   dsnative gallery <eval-folder...>   a static site of eval results: rendered screens, code,
 //                                    attempts and gaps (--to=gallery)
 //   dsnative run <target> "<desc>"      one command: build/refresh the catalog, generate,
@@ -126,7 +127,7 @@ async function main() {
   }
   if (cmd === 'eval') {
     const file = positional[0]
-    if (!file) throw new Error('Usage: dsnative eval <cases.json> [--only=id,id] [--concurrency=3]')
+    if (!file) throw new Error('Usage: dsnative eval <cases.json> [--only=id,id] [--concurrency=3] [--baseline]')
     const spec = JSON.parse(fs.readFileSync(path.resolve(cwd, file), 'utf8'))
     const only = flags.only ? new Set(String(flags.only).split(',')) : null
     const cases = spec.cases.filter(c => !only || only.has(c.id))
@@ -140,7 +141,7 @@ async function main() {
     const { summary } = await runEval({
       cases, catalog, projectRoot, outDir: evalDir, policy, lang: flags.tsx ? 'tsx' : undefined, model: flags.model,
       effort: flags.effort || 'medium', maxRetries: flags['max-retries'] != null ? Number(flags['max-retries']) : 3,
-      concurrency: Number(flags.concurrency || 3), log: m => process.stdout.write(m),
+      concurrency: Number(flags.concurrency || 3), baseline: !!flags.baseline, log: m => process.stdout.write(m),
     })
     console.log(`\n${JSON.stringify(summary, null, 2)}\nReport: ${path.relative(cwd, path.join(evalDir, 'report.md'))}`)
     return

@@ -186,7 +186,13 @@ node bin/dsnative.js eval evals/primer.json                                     
 
 1. The system prompt is built from the catalog: every usable component with its props,
    values, placement rules and one on-system example, the icon set, and the policy as rules.
-   It is identical for every request, so it is cached (about 61k tokens for Primer).
+   It is identical for every request, so it is cached. What a large library repeats is said
+   once. A prop or attribute that three or more components take with the same type and default
+   is described in a shared section, and each component names it on a `shared:` line; the
+   shared entry keeps a description only if most of them give it. A value list that is long or
+   used more than once is printed in full once as a named set (`$space`, `$icon`), never
+   truncated. A set that is mostly another is written as the difference. That cut the prompt by
+   about 40% for Carbon and about 20% for Primer, Minnow and Polaris.
 2. The model (`claude-opus-5-5` by default) returns JSON: `code`, `gaps`, `status`, `notes`.
 3. The validator checks the code, and compliant code is rendered headlessly. Errors, React
    warnings from the render and `usually-set-prop` warnings go back to the model (with allowed
@@ -199,7 +205,7 @@ node bin/dsnative.js eval evals/primer.json                                     
 
 For a web component library the prompt lists elements with their attributes, slots and
 placement rules, the allowed native elements, and the utility classes folded into families
-(`mn-gap--{0|1|2|3|4|6|8}*`, about 19k tokens for Minnow's 53 elements and 472 classes).
+(`mn-gap--{0|1|2|3|4|6|8}*`).
 `evals/minnow.json` holds 17 cases for Minnow: 12 it can build and 5 that need a component on its
 backlog (date picker, toast, avatar, pagination, drawer).
 

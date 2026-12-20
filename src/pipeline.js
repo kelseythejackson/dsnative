@@ -12,12 +12,14 @@ export function loadCatalog(catalogPath) {
   return JSON.parse(fs.readFileSync(catalogPath, 'utf8'))
 }
 
-export function createPipeline({ catalog, projectRoot, policy, lang, model, effort, maxRetries, render = true, callModel }) {
+export function createPipeline({ catalog, projectRoot, policy, lang, model, effort, maxRetries, render = true, callModel, baseline = false }) {
   const adapter = adapterForCatalog(catalog)
   lang ||= adapter.defaultLang
   if (!adapter.langs.includes(lang)) throw new Error(`${adapter.label} screens are written as ${adapter.langs.join(' or ')}, not ${lang}.`)
   const validator = createValidator({ catalog, projectRoot, policy, lang })
-  const system = adapter.prompts.buildSystemPrompt(catalog, { policy, lang })
+  const buildPrompt = baseline ? adapter.prompts.buildBaselinePrompt : adapter.prompts.buildSystemPrompt
+  if (!buildPrompt) throw new Error(`There is no baseline prompt for ${adapter.label} design systems yet.`)
+  const system = buildPrompt(catalog, { policy, lang })
   const caller = callModel || anthropicCaller()
   return {
     system,
