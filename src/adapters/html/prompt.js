@@ -294,6 +294,7 @@ export function buildUserPrompt(description) {
 
 export function buildFeedbackPrompt(violations, formatted) {
   const errors = violations.filter(v => v.severity === 'error').length
+  if (!errors && violations.some(v => v.rule === 'accessibility')) return `The markup is compliant, but the rendered screen has problems, including critical accessibility ones (WCAG A/AA, found by axe-core):\n\n${formatted}\n\nReturn the full corrected JSON, still using only catalog elements, attributes, values and utility classes. Give every control an accessible name and every image a text alternative, using the attributes and slots the catalog lists for them (a label attribute or slot, aria-label). If the problem is inside an element's own markup and no catalog attribute fixes it, leave it and say so in "notes".`
   if (!errors) return `The markup is compliant, but it leaves out attributes that the design system's examples always set:\n\n${formatted}\n\nReturn the full corrected JSON with those attributes added (keep everything else), still using only catalog elements, attributes, values and utility classes. If one truly does not apply here, keep it out and say why in "notes".`
   return `The validator rejected that markup with ${errors} error${errors === 1 ? '' : 's'}:\n\n${formatted}\n\nReturn the full corrected JSON. Fix every error using only catalog elements, attributes, values and utility classes. If a feature cannot be built within the catalog, remove it and report it in "gaps" rather than working around the rules.`
 }

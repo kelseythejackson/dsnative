@@ -445,8 +445,18 @@ function paneHtml(r) {
     <dt>Cost</dt><dd>${r.costUsd != null ? '$' + r.costUsd.toFixed(4) : 'n/a'}</dd>
     <dt>Time</dt><dd>${r.ms ? (r.ms / 1000).toFixed(1) + 's' : 'n/a'}</dd>
     <dt>Headless render</dt><dd>${rd ? (rd.ok ? 'mounted without errors' : 'failed') + (rd.errors.length ? ': ' + esc(rd.errors.map(e => e.message).join('; ')) : '') + (rd.warnings.length ? ` · ${rd.warnings.length} console warning(s)` : '') : 'not run'}</dd>
+    <dt>Accessibility</dt><dd>${a11yText(rd?.accessibility)}</dd>
     <dt>Notes</dt><dd>${esc(r.notes || '—')}</dd>
   </dl>`
+}
+
+// axe-core's WCAG A/AA findings for a screen that rendered cleanly.
+function a11yText(a) {
+  if (!a) return 'not checked'
+  if (a.error) return 'not checked: ' + esc(a.error)
+  if (!a.violations.length) return 'no WCAG A/AA issues found (axe-core)'
+  const help = v => /^https:\/\//.test(v.helpUrl) ? `<a href="${esc(v.helpUrl)}" target="_blank" rel="noopener noreferrer">${esc(v.help)}</a>` : esc(v.help)
+  return a.violations.map(v => `${esc(v.impact)}: ${help(v)} (${v.nodes})`).join('<br>')
 }
 
 // Small JSX/TS highlighter: comments, strings, tags, keywords, numbers.

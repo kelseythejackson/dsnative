@@ -11,6 +11,21 @@ import { formatViolations } from '../validate/index.js'
 const STOPPED = 'Stopped before finishing.'
 const DEFAULT_RENDER_WARNING = { rule: 'react-warning', label: 'React reported while rendering', retry: true }
 
+/**
+ * Critical accessibility findings (axe-core, WCAG A/AA) as warnings for the model. Only those on
+ * elements the screen writes itself: one inside a component's shadow root is the library's to
+ * fix. Serious and lesser findings are reported with the render, not sent back.
+ * @param {any} accessibility a render result's `accessibility`
+ */
+export function accessibilityWarnings(accessibility) {
+  return (accessibility?.violations || [])
+    .filter(v => v.impact === 'critical' && v.nodes > (v.inShadowDom || 0))
+    .map(v => ({
+      rule: 'accessibility', axeRule: v.rule, severity: 'warning', line: null, column: null,
+      message: `${v.help} (axe ${v.rule}, critical, WCAG A/AA) on ${v.nodes} element${v.nodes === 1 ? '' : 's'}: ${v.targets.join(', ')}${v.nodes > v.targets.length ? ', …' : ''}.${v.summary ? ` ${v.summary}` : ''}`,
+    }))
+}
+
 export const DEFAULT_MODEL = 'claude-opus-5-5'
 
 // USD per million tokens. Unknown models report token counts without a cost.
@@ -122,6 +137,9 @@ export async function generateScreen({
   let usage = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
   const attempts = []
   let last = null
+  // Each critical accessibility rule is sent back once: if the next answer still breaks it, the
+  // cause is likely in the library, and another retry would only cost more.
+  const accessibilityFedBack = new Set()
 
   for (let attempt = 1; attempt <= maxRetries + 1; attempt++) {
     if (signal?.aborted) return finish({ error: STOPPED, stopped: true })
@@ -159,6 +177,7 @@ export async function generateScreen({
         const extra = setupError ? [] : [
           ...render.errors.map(e => ({ rule: 'render-error', severity: 'error', message: `Rendering failed: ${e.message}`, line: null, column: null })),
           ...render.warnings.map(w => ({ rule: renderWarning.rule, severity: 'warning', message: `${renderWarning.label}: ${cleanReactMessage(w.message)}`, line: null, column: null })),
+          ...accessibilityWarnings(render.accessibility),
         ]
         const violations = [...result.violations, ...extra]
         const errors = violations.filter(v => v.severity === 'error').length
@@ -172,12 +191,13 @@ export async function generateScreen({
     if (!last || score(candidate) >= score(last)) last = candidate
     onEvent({ type: 'validated', attempt, ok: result.ok, errors: result.errors })
     if (setupError) return finish({ error: `The screen could not be rendered: ${setupError}`, environment: true })
-    const retryWarnings = result.violations.some(v => v.severity === 'warning' && RETRY_WARNINGS.has(v.rule))
+    const retryWarnings = result.violations.some(v => v.severity === 'warning' && (RETRY_WARNINGS.has(v.rule) || (v.rule === 'accessibility' && !accessibilityFedBack.has(v.axeRule))))
     if ((result.ok && !retryWarnings) || attempt > maxRetries) break
 
     // Feed the violations back. Keep the whole assistant turn (thinking included).
     messages.push({ role: 'assistant', content: message.content })
-    const formatted = formatViolations(result.violations.filter(v => v.severity !== 'info' && (v.severity === 'error' || RETRY_WARNINGS.has(v.rule) || !result.ok)))
+    const formatted = formatViolations(result.violations.filter(v => v.severity !== 'info' && (v.severity === 'error' || RETRY_WARNINGS.has(v.rule) || v.rule === 'accessibility' || !result.ok)))
+    for (const v of result.violations) if (v.rule === 'accessibility') accessibilityFedBack.add(v.axeRule)
     messages.push({ role: 'user', content: [{ type: 'text', text: buildFeedbackPrompt(result.violations, formatted) }] })
   }
   return finish({})

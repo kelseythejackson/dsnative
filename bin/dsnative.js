@@ -214,6 +214,12 @@ function printResult(r, files) {
     console.log(`\nRender: ${r.render.ok ? 'OK' : 'FAILED'}${r.render.rendered ? '' : ' (nothing rendered)'}`)
     for (const e of r.render.errors) console.log(`  error: ${e.message}`)
     for (const w of r.render.warnings) console.log(`  warning: ${w.message.split('\n')[0]}`)
+    const a11y = r.render.accessibility
+    if (a11y?.error) console.log(`Accessibility: not checked (${a11y.error})`)
+    else if (a11y) {
+      console.log(`Accessibility (WCAG A/AA, axe-core): ${a11y.violations.length ? `${a11y.violations.length} issue${a11y.violations.length === 1 ? '' : 's'}` : 'no issues found'}`)
+      for (const v of a11y.violations) console.log(`  ${v.impact}: ${v.rule}: ${v.help} (${v.nodes} element${v.nodes === 1 ? '' : 's'}: ${v.targets.join(', ')}${v.nodes > v.targets.length ? ', …' : ''})`)
+    }
   }
   const u = r.usage
   console.log(`\nTokens: ${u.input_tokens} in, ${u.cache_read_input_tokens} cached, ${u.cache_creation_input_tokens} cache-write, ${u.output_tokens} out${r.costUsd != null ? ` · $${r.costUsd.toFixed(3)}` : ''} · ${(r.ms / 1000).toFixed(1)}s`)
