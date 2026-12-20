@@ -22,12 +22,14 @@ export async function runEval({ cases, catalog, projectRoot, outDir, policy, lan
     const g = results[i] = grade(c, r, files)
     log(`  · ${c.id}: ${g.finalCompliant ? 'valid' : 'NOT VALID'} after ${g.attempts}, render ${g.renders ? 'ok' : 'FAILED'}${c.kind === 'gap' ? `, gap ${g.gapReported ? 'named' : 'NOT NAMED'}` : g.gaps.length ? `, ${g.gaps.length} gap(s) reported` : ''}\n`)
   }
-  // The first case runs alone so the system prompt is cached before the others start.
-  if (cases.length) await runCase(0)
-  let next = 1
-  const worker = async () => { while (next < cases.length) await runCase(next++) }
-  await Promise.all(Array.from({ length: Math.max(0, Math.min(concurrency, cases.length - 1)) }, worker))
-  await pipeline.dispose()
+  // A setup problem rejects before the first model call, so it ends the run here.
+  try {
+    // The first case runs alone so the system prompt is cached before the others start.
+    if (cases.length) await runCase(0)
+    let next = 1
+    const worker = async () => { while (next < cases.length) await runCase(next++) }
+    await Promise.all(Array.from({ length: Math.max(0, Math.min(concurrency, cases.length - 1)) }, worker))
+  } finally { await pipeline.dispose() }
   const summary = summarize(results, model, baseline)
   fs.writeFileSync(path.join(outDir, 'results.json'), JSON.stringify({ summary, results }, null, 2))
   fs.writeFileSync(path.join(outDir, 'report.md'), renderReport(summary, results))

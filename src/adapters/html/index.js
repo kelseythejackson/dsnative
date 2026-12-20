@@ -5,7 +5,7 @@ import { HTML_DEFAULTS, recognizesHtml, detectHtmlConfig } from './config.js'
 import { extractHtmlCatalog } from './catalog.js'
 import { createHtmlValidator } from './validate.js'
 import { buildSystemPrompt, buildUserPrompt, buildFeedbackPrompt } from './prompt.js'
-import { renderHtmlScreen, previewHtmlScreen, galleryHtmlScreens } from './render.js'
+import { renderHtmlScreen, checkHtmlSetup, previewHtmlScreen, galleryHtmlScreens } from './render.js'
 import { checkRuntime } from './runtime.js'
 
 export default {
@@ -24,6 +24,8 @@ export default {
   createValidator: createHtmlValidator,
   prompts: { buildSystemPrompt, buildUserPrompt, buildFeedbackPrompt },
   render: renderHtmlScreen,
+  /** Setup problems to report before any model call. */
+  checkSetup: checkHtmlSetup,
   preview: previewHtmlScreen,
   gallery: galleryHtmlScreens,
   /** Console errors while rendering: from the elements, not a framework. Not worth a retry. */

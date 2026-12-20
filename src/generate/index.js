@@ -79,7 +79,8 @@ const addUsage = (a, u) => ({
 /**
  * generateScreen({ description, catalog, validator, ... }) -> {
  *   ok, status, code, gaps, notes, violations, attempts: [{ ok, errors, violations, ms }],
- *   firstAttemptOk, usage, costUsd, ms, error? }
+ *   firstAttemptOk, usage, costUsd, ms, error?, environment? }
+ * `environment` means a setup problem stopped the render check, so the code is unproven.
  * `ok` is the validator's verdict on the final code. On failure the code is still returned,
  * with its violations, so nothing is hidden.
  */
@@ -117,6 +118,7 @@ export async function generateScreen({
 
     let result
     let render = null
+    let setupError = null
     if (!out.code.trim()) {
       // Nothing to validate: a pure gap report ("unsupported").
       result = { ok: out.status === 'unsupported', errors: 0, warnings: 0, violations: [] }
@@ -127,7 +129,9 @@ export async function generateScreen({
       if (result.ok && renderCheck) {
         onEvent({ type: 'render', attempt })
         render = await renderCheck(out.code)
-        const extra = [
+        // Not the code's fault, and nothing the model can fix: stop below, without a retry.
+        if (render.environment) setupError = render.errors.map(e => e.message).join('\n')
+        const extra = setupError ? [] : [
           ...render.errors.map(e => ({ rule: 'render-error', severity: 'error', message: `Rendering failed: ${e.message}`, line: null, column: null })),
           ...render.warnings.map(w => ({ rule: renderWarning.rule, severity: 'warning', message: `${renderWarning.label}: ${cleanReactMessage(w.message)}`, line: null, column: null })),
         ]
@@ -142,6 +146,7 @@ export async function generateScreen({
     // for React warnings must never replace compliant code with something worse.
     if (!last || score(candidate) >= score(last)) last = candidate
     onEvent({ type: 'validated', attempt, ok: result.ok, errors: result.errors })
+    if (setupError) return finish({ error: `The screen could not be rendered: ${setupError}`, environment: true })
     const retryWarnings = result.violations.some(v => v.severity === 'warning' && RETRY_WARNINGS.has(v.rule))
     if ((result.ok && !retryWarnings) || attempt > maxRetries) break
 
@@ -152,7 +157,7 @@ export async function generateScreen({
   }
   return finish({})
 
-  function finish({ error, stopped }) {
+  function finish({ error, stopped, environment }) {
     const v = last?.validation
     return {
       ok: !error && !!v?.ok,
@@ -171,6 +176,7 @@ export async function generateScreen({
       ms: Date.now() - t0,
       ...(error ? { error } : {}),
       ...(stopped ? { stopped: true } : {}),
+      ...(environment ? { environment: true } : {}),
     }
   }
 }

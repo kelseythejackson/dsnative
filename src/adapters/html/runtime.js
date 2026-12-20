@@ -18,7 +18,12 @@ const ASSET_LOADERS = Object.fromEntries(['.woff', '.woff2', '.ttf', '.otf', '.e
 export function buildRuntime(catalog, projectRoot = process.cwd()) {
   if (!cache.has(catalog)) cache.set(catalog, new Map())
   const byRoot = cache.get(catalog)
-  if (!byRoot.has(projectRoot)) byRoot.set(projectRoot, build(catalog.designSystem?.runtime || {}, projectRoot))
+  if (!byRoot.has(projectRoot)) {
+    const building = build(catalog.designSystem?.runtime || {}, projectRoot)
+    byRoot.set(projectRoot, building)
+    // A failed build is tried again next time, so a library rebuilt meanwhile is picked up.
+    building.then(r => { if (r.errors.length) byRoot.delete(projectRoot) }, () => byRoot.delete(projectRoot))
+  }
   return byRoot.get(projectRoot)
 }
 

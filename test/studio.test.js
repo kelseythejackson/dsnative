@@ -7,6 +7,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ensureWorkspace } from '../src/workspace.js'
 import { startStudio } from '../src/studio/server.js'
+import { linkPackages } from './helpers/link-packages.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const acme = path.join(root, 'test/fixtures/acme-ds')
@@ -51,6 +52,7 @@ test('workspace without a config or target explains what to pass', async () => {
 
 test('studio API: info, generate over SSE, saved result, check, path guard', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsnative-studio-'))
+  linkPackages(dir, acme)
   const ws = await ensureWorkspace({ target: acme, cwd: dir, outDir: path.join(dir, '.dsnative'), configPath: path.join(dir, 'dsnative.config.json') })
   const code = `import { Panel, Action } from '@acme/ds'\nexport default function Screen() { return <Panel padding="m"><Panel.Body><Action tone="brand">Save</Action></Panel.Body></Panel> }`
   const callModel = async () => ({
@@ -93,6 +95,7 @@ test('studio API: info, generate over SSE, saved result, check, path guard', asy
 
 test('studio: closing the tab stops a generation and frees the studio', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsnative-abort-'))
+  linkPackages(dir, acme)
   const ws = await ensureWorkspace({ target: acme, cwd: dir, outDir: path.join(dir, '.dsnative'), configPath: path.join(dir, 'dsnative.config.json') })
   const calls = []
   // A model call that only ends when it is aborted.
