@@ -188,6 +188,7 @@ Needs Claude API credentials: `ant auth login` (or `ANTHROPIC_API_KEY`).
 ```sh
 node bin/dsnative.js generate "A repository settings page with a danger zone"   # add --tsx for TSX
 node bin/dsnative.js eval evals/primer.json                                     # 18 cases, full report
+node bin/dsnative.js eval evals/primer.json --max-cost=5                         # stop spending at $5
 ```
 
 1. The system prompt is built from the catalog: every usable component with its props,
@@ -219,7 +220,15 @@ placement rules, the allowed native elements, and the utility classes folded int
 backlog (date picker, toast, avatar, pagination, drawer).
 
 Results go to `.dsnative/screens/` (code + JSON). `dsnative eval` writes `report.md` and
-`results.json` under `.dsnative/eval/<time>/`.
+`results.json` under `.dsnative/eval/<time>/`, and rewrites both after every case, so a run that
+is stopped keeps what it finished. `summary.complete` is false for such a run, and
+`summary.notRun` lists the cases that didn't run.
+
+`--max-cost=<usd>` caps what an eval run spends. Once the cost so far reaches it, no model call
+starts. A case that is between attempts keeps its best attempt, cases not started are listed as
+not run, and the report says the cap stopped it. Calls already in flight finish, so the total can
+go over the cap by at most one call per concurrent case (`--concurrency`, 3 by default). The cap
+needs a model whose price dsnative knows (`claude-opus-5-5`, `claude-sonnet-5-5`).
 
 ## Gallery
 

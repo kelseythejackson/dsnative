@@ -218,3 +218,17 @@ test('eval --baseline: one attempt per case, without the catalog in the prompt',
   assert.match(r.stdout, /save: NOT VALID after 1/)
   assert.match(r.stdout, /"baseline": true/)
 })
+
+test('eval --max-cost: starts no case once the run has cost that much, and says which did not run', async () => {
+  fresh()
+  replies = () => ({ code: GOOD })
+  // Each fake call costs $0.008: the first two cases fit under $0.01, the third doesn't start.
+  const r = await cli('eval', 'cases.json', '--max-cost=0.01', '--concurrency=1')
+  assert.equal(r.code, 0, r.stdout + r.stderr)
+  assert.equal(fake.requests.length, 2)
+  assert.match(r.stdout, /Spending cap of \$0\.01 reached at \$0\.02/)
+  assert.match(r.stdout, /Incomplete: 2 of 3 cases ran before the spending cap\. Not run: skipped/)
+  const evalDir = path.join(dir, r.stdout.match(/→ (\S+)/)[1])
+  const { summary } = JSON.parse(fs.readFileSync(path.join(evalDir, 'results.json'), 'utf8'))
+  assert.deepEqual([summary.complete, summary.stoppedBy, summary.notRun], [false, 'budget', ['skipped']])
+})

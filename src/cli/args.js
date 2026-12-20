@@ -11,7 +11,7 @@ export class UsageError extends Error {
 
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max']
 
-// No `value` means an on/off flag. `int` is the allowed range; `oneOf` the allowed words.
+// No `value` means an on/off flag. `int` and `number` are the allowed range; `oneOf` the allowed words.
 const OPTIONS = {
   config: { value: 'path', help: 'config file (default: dsnative.config.json)' },
   out: { value: 'dir', help: 'workspace folder (default: .dsnative)' },
@@ -31,6 +31,7 @@ const OPTIONS = {
   'no-render': { help: 'skip the render check' },
   only: { value: 'id,id', help: 'run only these cases' },
   concurrency: { value: 'n', int: [1, 50], default: 3, help: 'cases run at once (default: 3)' },
+  'max-cost': { value: 'usd', number: [0.01, 10_000], help: 'start no model call once the run has cost this much, in US dollars' },
   baseline: { help: 'no catalog, one attempt, for comparison' },
   to: { value: 'dir', default: 'gallery', help: 'output folder (default: gallery)' },
   port: { value: 'n', int: [0, 65535], default: 4400, help: 'studio port; 0 picks a free one (default: 4400)' },
@@ -46,7 +47,7 @@ const COMMANDS = {
   ingest: { usage: '[<package-or-path>]', args: [0, 1], options: ['force'], help: 'build the catalog and its report' },
   validate: { usage: '<file...>', args: [1, Infinity], options: ['json', 'no-types', 'verbose', 'catalog'], help: 'check screens against the catalog' },
   generate: { usage: '"<description>"', args: [1, Infinity], options: ['tsx', 'name', ...MODEL, 'no-render', 'json', 'catalog'], help: 'generate, validate and render-check a screen' },
-  eval: { usage: '<cases.json>', args: [1, 1], options: ['only', 'concurrency', 'baseline', 'tsx', ...MODEL, 'catalog'], help: 'run an eval set' },
+  eval: { usage: '<cases.json>', args: [1, 1], options: ['only', 'concurrency', 'max-cost', 'baseline', 'tsx', ...MODEL, 'catalog'], help: 'run an eval set' },
   gallery: { usage: '<eval-folder...>', args: [1, Infinity], options: ['to'], help: 'build a static site of eval results' },
   run: { usage: '<package-or-path> "<description>"', args: [2, Infinity], options: ['tsx', 'name', ...MODEL, 'force', 'no-studio', 'no-open', 'port'], help: 'build the catalog if needed, generate a screen, open it in the studio' },
   studio: { usage: '[<package-or-path>]', args: [0, 1], options: [...MODEL, 'force', 'no-open', 'port'], help: 'open the local web UI' },
@@ -107,6 +108,12 @@ function readValue(t, option) {
     const [min, max] = option.int
     const n = /^-?\d+$/.test(t.value) ? Number(t.value) : NaN
     if (!(n >= min && n <= max)) throw new UsageError(`${t.rawName} must be a whole number from ${min} to ${max} (got "${t.value}").`)
+    return n
+  }
+  if (option.number) {
+    const [min, max] = option.number
+    const n = /^\d+(\.\d+)?$|^\.\d+$/.test(t.value) ? Number(t.value) : NaN
+    if (!(n >= min && n <= max)) throw new UsageError(`${t.rawName} must be a number from ${min} to ${max} (got "${t.value}").`)
     return n
   }
   return t.value

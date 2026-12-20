@@ -19,6 +19,27 @@ const PRICES = {
   'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
 }
 
+/**
+ * A spending cap shared by every call of a run. `charge` records what a call cost; `exhausted`
+ * is true once the total reaches the cap. Throws for a model with no known price, since its
+ * cost can't be counted.
+ * @param {string} model
+ * @param {number} maxUsd
+ */
+export function createBudget(model = DEFAULT_MODEL, maxUsd) {
+  if (!PRICES[model]) throw new Error(`No price is known for ${model}, so a spending cap can't be kept. Known: ${Object.keys(PRICES).join(', ')}.`)
+  let spentUsd = 0
+  return {
+    maxUsd,
+    get spentUsd() { return spentUsd },
+    get exhausted() { return spentUsd >= maxUsd },
+    /** @param {number} usd */
+    charge(usd) { spentUsd += usd },
+  }
+}
+
+/** @typedef {ReturnType<typeof createBudget>} Budget */
+
 export function estimateCost(model, usage) {
   const p = PRICES[model]
   if (!p) return null
@@ -87,7 +108,7 @@ const addUsage = (a, u) => ({
 export async function generateScreen({
   description, catalog, validator, model = DEFAULT_MODEL, effort = 'medium', lang = 'jsx',
   maxRetries = 3, callModel = anthropicCaller(), policy, system, onEvent = _ => {},
-  renderCheck = null, signal,
+  renderCheck = null, signal, budget = null,
 }) {
   const t0 = Date.now()
   // The framework's own wording for the system prompt, the request and the retry feedback.
@@ -104,6 +125,7 @@ export async function generateScreen({
 
   for (let attempt = 1; attempt <= maxRetries + 1; attempt++) {
     if (signal?.aborted) return finish({ error: STOPPED, stopped: true })
+    if (budget?.exhausted) return finish({ error: `The spending cap of $${budget.maxUsd} was reached before attempt ${attempt}.`, budgetStopped: true })
     onEvent({ type: 'request', attempt })
     const ta = Date.now()
     let message
@@ -113,7 +135,9 @@ export async function generateScreen({
       if (signal?.aborted) return finish({ error: STOPPED, stopped: true })
       return finish({ error: e instanceof Anthropic.APIError ? `API error ${e.status}: ${e.message}` : e.message })
     }
+    const before = estimateCost(model, usage)
     usage = addUsage(usage, message.usage || {})
+    budget?.charge(estimateCost(model, usage) - before)
     let out
     try { out = parseOutput(message) } catch (e) { return finish({ error: e.message }) }
 
@@ -159,12 +183,13 @@ export async function generateScreen({
   return finish({})
 
   /**
-   * @param {{ error?: string, stopped?: boolean, environment?: boolean }} outcome
+   * @param {{ error?: string, stopped?: boolean, environment?: boolean, budgetStopped?: boolean }} outcome
    */
-  function finish({ error, stopped, environment }) {
+  function finish({ error, stopped, environment, budgetStopped }) {
     const v = last?.validation
     return {
-      ok: !error && !!v?.ok,
+      // A cap that stops the retries leaves the best attempt so far to stand on its own.
+      ok: (!error || !!budgetStopped) && !!v?.ok,
       status: last?.status ?? null,
       code: last?.code ?? '',
       gaps: last?.gaps ?? [],
@@ -181,6 +206,7 @@ export async function generateScreen({
       ...(error ? { error } : {}),
       ...(stopped ? { stopped: true } : {}),
       ...(environment ? { environment: true } : {}),
+      ...(budgetStopped ? { budgetStopped: true } : {}),
     }
   }
 }
