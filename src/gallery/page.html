@@ -166,6 +166,7 @@
 <header>
   <div class="brand">dsnative <small>gallery</small></div>
   <div class="spacer"></div>
+  <a class="repo" id="home" hidden></a>
   <a class="repo" id="repo" hidden>Source</a>
   <button class="theme" id="theme" aria-label="Switch colour theme" title="Switch colour theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
 </header>
@@ -196,6 +197,7 @@ $('#theme').onclick = () => {
   document.documentElement.dataset.theme = next; localStorage.setItem('dsnative-theme', next)
 }
 if (location.protocol === 'file:') $('#served').hidden = false
+if (DATA.home) { const a = $('#home'); a.href = DATA.home.href; a.textContent = DATA.home.label; a.hidden = false }
 if (DATA.repository) { const a = $('#repo'); a.href = DATA.repository; a.hidden = false; a.rel = 'noopener' }
 
 // Comments, strings, tags, keywords, numbers, attributes: enough for JSX, TSX and HTML.

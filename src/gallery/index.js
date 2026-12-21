@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url'
 import { adapterForCatalog } from '../adapters/index.js'
 import { readCatalog } from '../catalog.js'
 import { licenseNotices } from './licenses.js'
+import { configFile } from '../names.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const pkg = JSON.parse(fs.readFileSync(path.join(here, '../../package.json'), 'utf8'))
@@ -30,7 +31,10 @@ export function locateEval(evalDir) {
   const outDir = path.resolve(dir, '..', '..')
   const catalogPath = path.join(outDir, 'catalog.json')
   if (!fs.existsSync(catalogPath)) throw new Error(`No catalog next to ${evalDir} (looked for ${catalogPath}).`)
-  return { dir, catalogPath, projectRoot: path.dirname(outDir) }
+  // The catalog's paths start from its config's folder: usually the workspace's parent, but a
+  // workspace made with --out and --config in the same folder keeps its config beside the catalog.
+  const projectRoot = fs.existsSync(configFile(outDir)) ? outDir : path.dirname(outDir)
+  return { dir, catalogPath, projectRoot }
 }
 
 export function caseTitle(id) {
@@ -77,10 +81,11 @@ const scriptJson = data => JSON.stringify(data).replace(/</g, '\\u003c').replace
 const issuesOf = violations => (violations || []).filter(v => v.severity !== 'info').map(v => ({ rule: v.rule, severity: v.severity, message: v.message, hint: v.hint || null, line: v.line ?? null }))
 
 /**
- * buildGallery({ evalDirs, outDir, log }) -> { outDir, systems: [{ slug, name, cases, failed }] }
+ * buildGallery({ evalDirs, outDir, home, log }) -> { outDir, systems: [{ slug, name, cases, failed }] }
  * Replaces outDir's index.html, frames/ and assets/; leaves anything else in it alone.
+ * home: optional { href, label } for a link back to a site the gallery sits in.
  */
-export async function buildGallery({ evalDirs, outDir, log = _ => {} }) {
+export async function buildGallery({ evalDirs, outDir, home = null, log = _ => {} }) {
   if (!evalDirs?.length) throw new Error('Pass at least one eval folder.')
   const out = path.resolve(outDir)
   fs.mkdirSync(out, { recursive: true })
@@ -182,6 +187,7 @@ export async function buildGallery({ evalDirs, outDir, log = _ => {} }) {
     dsnativeVersion: pkg.version,
     generatedAt: new Date().toISOString().slice(0, 10),
     repository: repository ? repository.replace(/^git\+/, '').replace(/\.git$/, '') : null,
+    home: home?.href ? { href: String(home.href), label: String(home.label || 'Overview') } : null,
     systems,
   }
   const page = fs.readFileSync(path.join(here, 'page.html'), 'utf8').replace('<!--FONTS-->', () => fontStyle()).replace('/*DATA*/', () => scriptJson(data))

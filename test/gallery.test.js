@@ -80,6 +80,17 @@ test('gallery: names and paths', () => {
   assert.throws(() => locateEval(tmp), /not an eval folder/)
 })
 
+test('gallery: a workspace with its config beside the catalog resolves paths from that folder', () => {
+  const ws = path.join(tmp, 'nested', '.dsnative', 'lib')
+  const run = path.join(ws, 'eval', '2026-12-07T10-00-00')
+  fs.mkdirSync(run, { recursive: true })
+  fs.writeFileSync(path.join(run, 'results.json'), '{}')
+  fs.writeFileSync(path.join(ws, 'catalog.json'), '{}')
+  assert.equal(locateEval(run).projectRoot, path.join(tmp, 'nested', '.dsnative'))
+  fs.writeFileSync(path.join(ws, 'dsnative.config.json'), '{}')
+  assert.equal(locateEval(run).projectRoot, ws)
+})
+
 test('gallery: one site with both systems, their numbers and every case', () => {
   assert.deepEqual(data.systems.map(s => [s.slug, s.label, s.cases.length]), [['acme-ds', 'React', 2], ['acme-wc', 'Web components (HTML)', 2]])
   const [react, web] = data.systems
