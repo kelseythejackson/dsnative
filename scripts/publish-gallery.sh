@@ -1,20 +1,25 @@
 #!/bin/sh
-# Build the gallery from eval folders and commit it to the local gh-pages branch, ready to push.
-#   sh scripts/publish-gallery.sh <eval-folder>...
+# Build the demo site (landing page + gallery/) and commit it to the local gh-pages branch, ready to push.
+#   sh scripts/publish-gallery.sh <eval-folder>[,<baseline-eval-folder>]...
 # The branch is checked out in a worktree under .dsnative/ (ignored; or wherever it already is), so your working tree and
 # current branch are untouched. Nothing is pushed: the script prints the push command.
 set -e
 [ $# -gt 0 ] || {
   echo "Nothing built: pass the eval folders to publish, one per design system. For example:" >&2
-  echo "  scripts/publish-gallery.sh .dsnative/eval/<time> ../other-workspace/.dsnative/eval/<time>" >&2
+  echo "  scripts/publish-gallery.sh .dsnative/eval/<time>,.dsnative/eval/<baseline-time> ../other-workspace/.dsnative/eval/<time>" >&2
   exit 1
 }
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 site="$repo/.dsnative/gh-pages"
 
-# Absolute eval paths, before changing directory.
+# Absolute eval paths, before changing directory; a baseline follows its run after a comma.
 dirs=""
-for d in "$@"; do dirs="$dirs $(cd "$d" && pwd)"; done
+for arg in "$@"; do
+  run=${arg%%,*}
+  one="$(cd "$run" && pwd)"
+  case "$arg" in *,*) one="$one,$(cd "${arg#*,}" && pwd)" ;; esac
+  dirs="$dirs $one"
+done
 
 cd "$repo"
 # Reuse the worktree that already has gh-pages (an older one may sit under .dsgen/).
@@ -33,8 +38,7 @@ fi
 # Start from an empty tree each time so removed screens don't linger.
 find "$site" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
 # shellcheck disable=SC2086
-node "$repo/bin/dsnative.js" gallery $dirs --to="$site" >/dev/null
-touch "$site/.nojekyll" # serve files as they are, no Jekyll build
+node "$repo/scripts/site/build.js" --to "$site" $dirs >/dev/null # writes .nojekyll too
 
 git -C "$site" add -A
 if git -C "$site" diff --cached --quiet; then

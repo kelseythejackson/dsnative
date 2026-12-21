@@ -308,9 +308,13 @@ author are listed instead) and about bundled files that belong to no package, su
 `script` saved under `vendor/`. Check those terms before you publish. A permissive licence
 covers code, not brand names, logos or separately licensed fonts.
 
-`sh scripts/publish-gallery.sh <eval-folder>...` builds it into a local `gh-pages` branch (through
-a worktree under `.dsnative/`, so your checkout is untouched) and commits it; push the branch and
-point GitHub Pages at it.
+`sh scripts/publish-gallery.sh <eval-folder>[,<baseline-folder>]...` builds the demo site into a
+local `gh-pages` branch (through a worktree under `.dsnative/`, so your checkout is untouched) and
+commits it; push the branch and point GitHub Pages at it. The site is a landing page
+(`scripts/site/`) with the gallery under `gallery/`. Every number on the landing page is read from
+the eval runs, and a baseline run (`dsnative eval --baseline`) after a comma adds the
+without-the-catalog comparison. To build it without committing:
+`node scripts/site/build.js --to <dir> <eval-folder>[,<baseline-folder>]...`
 
 ## Validation
 
