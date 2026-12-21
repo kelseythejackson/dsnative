@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="gap-date-picker"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Date picker</title>
+<link rel="stylesheet" href="../../assets/gesso-ui/styles.css">
+<script>
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script>
+<script defer src="../../assets/gesso-ui/screens.js"></script></head>
+<body><form class="gs-stack gs-gap--4 gs-max-width--md" aria-labelledby="booking-title"><h2 id="booking-title" class="gs-type--headline-sm">Find a hotel</h2><gs-input name="destination" label="Destination" placeholder="City or hotel name" autocomplete="off"></gs-input><section class="gs-grid gs-grid--cols-1 gs-grid--cols-2@sm gs-gap--4"><gs-input name="check-in" label="Check-in" placeholder="YYYY-MM-DD" pattern="\d{4}-\d{2}-\d{2}" hint="Format: YYYY-MM-DD" required></gs-input><gs-input name="check-out" label="Check-out" placeholder="YYYY-MM-DD" pattern="\d{4}-\d{2}-\d{2}" hint="Format: YYYY-MM-DD" required></gs-input></section><gs-spinbutton name="guests" label="Guests" min="1" max="10" value="2"></gs-spinbutton><section class="gs-flex gs-justify--end"><gs-button type="submit" variant="primary">Search</gs-button></section></form>
+</body></html>

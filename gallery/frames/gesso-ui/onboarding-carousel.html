@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="onboarding-carousel"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Onboarding carousel</title>
+<link rel="stylesheet" href="../../assets/gesso-ui/styles.css">
+<script>
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script>
+<script defer src="../../assets/gesso-ui/screens.js"></script></head>
+<body><section class="gs-stack gs-gap--4 gs-max-width--md"><gs-carousel label="Getting started" picker="tabs"><gs-carousel-slide label="Welcome"><article class="gs-stack gs-gap--2"><h2 class="gs-type--headline-md">Welcome</h2><p>We're glad you're here — let's get you set up in a few quick steps.</p></article></gs-carousel-slide><gs-carousel-slide label="Create a project"><article class="gs-stack gs-gap--2"><h2 class="gs-type--headline-md">Create a project</h2><p>Projects keep your work, files and conversations together in one place.</p></article></gs-carousel-slide><gs-carousel-slide label="Invite your team"><article class="gs-stack gs-gap--2"><h2 class="gs-type--headline-md">Invite your team</h2><p>Add teammates by email so everyone can collaborate from day one.</p></article></gs-carousel-slide><gs-carousel-slide label="You are ready"><article class="gs-stack gs-gap--2"><h2 class="gs-type--headline-md">You are ready</h2><p>Everything is in place, so start building your first project now.</p></article></gs-carousel-slide></gs-carousel><footer class="gs-cluster gs-justify--between gs-align--center gs-gap--3"><gs-link><a href="/app">Skip</a></gs-link><gs-button variant="primary">Get started</gs-button></footer></section>
+</body></html>

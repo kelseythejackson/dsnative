@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="nav-drawer"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>NAV drawer</title>
+<link rel="stylesheet" href="../../assets/gesso-ui/styles.css">
+<script>
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script>
+<script defer src="../../assets/gesso-ui/screens.js"></script></head>
+<body><gs-drawer placement="start" light-dismiss open label="Main menu" close-label="Close menu"><h2 slot="heading">Fieldnote</h2><nav aria-label="Main"><ul class="gs-reset-list gs-stack gs-gap--3"><li><gs-link current="page"><a href="/">Home</a></gs-link></li><li><gs-link><a href="/projects">Projects</a></gs-link></li><li><gs-link><a href="/tasks">Tasks</a></gs-link></li><li><gs-link><a href="/messages">Messages</a></gs-link></li><li><gs-link><a href="/settings">Settings</a></gs-link></li></ul></nav><gs-button slot="footer" type="button" class="gs-width--full">Sign out</gs-button></gs-drawer>
+</body></html>

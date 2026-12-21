@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="profile-toast"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Profile toast</title>
+<link rel="stylesheet" href="../../assets/gesso-ui/styles.css">
+<script>
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script>
+<script defer src="../../assets/gesso-ui/screens.js"></script></head>
+<body><main class="gs-max-width--sm gs-stack gs-gap--4"><h1 class="gs-type--headline-md">Profile</h1><form id="profile-form" class="gs-stack gs-gap--4"><gs-input name="name" label="Name" autocomplete="name" value="Ana Silva" required></gs-input><gs-input name="email" type="email" label="Email" autocomplete="email" value="ana.silva@example.com" required></gs-input><gs-button type="submit" variant="primary">Save</gs-button></form></main><gs-toast-region placement="bottom-end" label="Notifications"><gs-toast variant="success" duration="5000">Profile saved</gs-toast></gs-toast-region>
+</body></html>

@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="danger-zone"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Danger zone</title>
+<link rel="stylesheet" href="../../assets/gesso-ui/styles.css">
+<script>
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script>
+<script defer src="../../assets/gesso-ui/screens.js"></script></head>
+<body><gs-card class="gs-border gs-border--danger" aria-labelledby="danger-zone-title"><h2 slot="heading" id="danger-zone-title" class="gs-fg--danger">Danger zone</h2><section class="gs-stack gs-gap--2"><p><strong>Delete this project</strong></p><p class="gs-fg--subtle">Deleting a project is permanent and can't be undone. When you delete it:</p><ul><li>All repositories, files and builds in the project are removed.</li><li>Members lose access and pending invitations are cancelled.</li><li>Integrations, webhooks and API keys stop working immediately.</li></ul></section><gs-button slot="actions" id="open-delete-project" variant="danger">Delete project</gs-button></gs-card><gs-alert-dialog id="delete-project-dialog" no-close-button><h2 slot="heading">Delete project?</h2><p>The project “Website redesign” and all of its data will be permanently deleted. You can't undo this.</p><gs-button slot="footer" id="delete-project-cancel" data-value="cancel">Cancel</gs-button><gs-button slot="footer" id="delete-project-confirm" variant="danger" data-value="delete">Delete</gs-button></gs-alert-dialog>
+</body></html>

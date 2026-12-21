@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="editor-menubar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Editor menubar</title>
+<link rel="stylesheet" href="../../assets/gesso-ui/styles.css">
+<script>
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script>
+<script defer src="../../assets/gesso-ui/screens.js"></script></head>
+<body><header class="gs-stack gs-gap--3"><gs-menubar label="Editor"><gs-menu-item>File</gs-menu-item><gs-menu label="File"><gs-menu-item value="new">New<span slot="end">Ctrl+N</span></gs-menu-item><gs-menu-item value="open">Open…<span slot="end">Ctrl+O</span></gs-menu-item><gs-menu-item value="save">Save<span slot="end">Ctrl+S</span></gs-menu-item><hr><gs-menu-item>Export</gs-menu-item><gs-menu label="Export"><gs-menu-item value="export-pdf">PDF</gs-menu-item><gs-menu-item value="export-html">HTML</gs-menu-item></gs-menu></gs-menu><gs-menu-item>Edit</gs-menu-item><gs-menu label="Edit"><gs-menu-item value="undo">Undo<span slot="end">Ctrl+Z</span></gs-menu-item><gs-menu-item value="redo">Redo<span slot="end">Ctrl+Y</span></gs-menu-item><hr><gs-menu-item value="cut">Cut<span slot="end">Ctrl+X</span></gs-menu-item><gs-menu-item value="copy">Copy<span slot="end">Ctrl+C</span></gs-menu-item><gs-menu-item value="paste">Paste<span slot="end">Ctrl+V</span></gs-menu-item></gs-menu><gs-menu-item>View</gs-menu-item><gs-menu label="View"><gs-menu-item value="zoom-in">Zoom in<span slot="end">Ctrl++</span></gs-menu-item><gs-menu-item value="zoom-out">Zoom out<span slot="end">Ctrl+-</span></gs-menu-item><hr><gs-menu-item type="checkbox" value="sidebar" checked>Show sidebar</gs-menu-item></gs-menu></gs-menubar><h1 class="gs-type--headline-md">Quarterly report draft</h1></header>
+</body></html>

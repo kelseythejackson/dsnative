@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="product-filters"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Product filters</title>
+<link rel="stylesheet" href="../../assets/gesso-ui/styles.css">
+<script>
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script>
+<script defer src="../../assets/gesso-ui/screens.js"></script></head>
+<body><aside aria-labelledby="filters-title" class="gs-max-width--xs"><form class="gs-stack gs-gap--6"><h2 id="filters-title" class="gs-type--title-md">Filters</h2><gs-multi-thumb-slider name="price" min="0" max="500" lower-value="0" upper-value="500" lower-name="price-min" upper-name="price-max" label="Price"></gs-multi-thumb-slider><section role="group" aria-labelledby="category-title" class="gs-stack gs-gap--2"><h3 id="category-title" class="gs-type--label-md">Category</h3><gs-checkbox name="category" value="shoes" label="Shoes"></gs-checkbox><gs-checkbox name="category" value="jackets" label="Jackets"></gs-checkbox><gs-checkbox name="category" value="bags" label="Bags"></gs-checkbox><gs-checkbox name="category" value="hats" label="Hats"></gs-checkbox></section><gs-switch name="in-stock" label="In stock only"></gs-switch><gs-disclosure><span slot="summary">More filters</span><section role="group" aria-labelledby="colour-title" class="gs-stack gs-gap--2"><h3 id="colour-title" class="gs-type--label-md">Colour</h3><gs-checkbox name="colour" value="black" label="Black"></gs-checkbox><gs-checkbox name="colour" value="white" label="White"></gs-checkbox><gs-checkbox name="colour" value="red" label="Red"></gs-checkbox><gs-checkbox name="colour" value="blue" label="Blue"></gs-checkbox><gs-checkbox name="colour" value="green" label="Green"></gs-checkbox></section></gs-disclosure><footer class="gs-cluster gs-gap--2"><gs-button type="submit" variant="primary">Apply</gs-button><gs-button type="reset">Reset</gs-button></footer></form></aside>
+</body></html>

@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="gap-rich-text"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Rich text</title>
+<link rel="stylesheet" href="../../assets/gesso-ui/styles.css">
+<script>
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script>
+<script defer src="../../assets/gesso-ui/screens.js"></script></head>
+<body><form class="gs-stack gs-gap--4 gs-max-width--lg"><h1 class="gs-type--headline-md">New post</h1><gs-input name="title" label="Title" placeholder="Give your post a title" required></gs-input><section class="gs-stack gs-gap--2" aria-labelledby="body-heading"><h2 id="body-heading" class="gs-type--label-md">Post body</h2><gs-toolbar label="Text formatting"><gs-button toggle size="s">Bold</gs-button><gs-button toggle size="s">Italic</gs-button><gs-button size="s" type="button">Link</gs-button><gs-button toggle size="s">Bulleted list</gs-button></gs-toolbar><gs-textarea name="body" label="Body" hide-label rows="12" placeholder="Write your post…"></gs-textarea></section><footer class="gs-cluster gs-gap--2 gs-justify--end"><gs-button type="button" name="action" value="draft">Save draft</gs-button><gs-button variant="primary" type="submit" name="action" value="publish">Publish</gs-button></footer></form>
+</body></html>

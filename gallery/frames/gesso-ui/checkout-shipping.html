@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="checkout-shipping"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Checkout shipping</title>
+<link rel="stylesheet" href="../../assets/gesso-ui/styles.css">
+<script>
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script>
+<script defer src="../../assets/gesso-ui/screens.js"></script></head>
+<body><main class="gs-stack gs-gap--6 gs-max-width--md"><header class="gs-stack gs-gap--4"><gs-steps label="Checkout" current="1"><gs-step href="/checkout/cart">Cart</gs-step><gs-step>Shipping</gs-step><gs-step>Payment</gs-step><gs-step>Review</gs-step></gs-steps><h1 class="gs-type--headline-md">Shipping</h1></header><form class="gs-stack gs-gap--4" aria-label="Shipping details"><gs-input name="full-name" label="Full name" autocomplete="name" required></gs-input><gs-input name="street" label="Street address" autocomplete="street-address" required></gs-input><section class="gs-grid gs-grid--cols-1 gs-grid--cols-2@md gs-gap--4"><gs-select name="country" label="Country" required><gs-option value="US" selected>United States</gs-option><gs-option value="CA">Canada</gs-option><gs-option value="GB">United Kingdom</gs-option><gs-option value="DE">Germany</gs-option><gs-option value="AU">Australia</gs-option></gs-select><gs-combobox name="city" label="City" autocomplete="address-level2" required><gs-option value="New York">New York</gs-option><gs-option value="Los Angeles">Los Angeles</gs-option><gs-option value="Chicago">Chicago</gs-option><gs-option value="Houston">Houston</gs-option><gs-option value="Seattle">Seattle</gs-option><gs-option value="Boston">Boston</gs-option></gs-combobox></section><gs-spinbutton name="quantity" label="Quantity" min="1" max="10" value="1"></gs-spinbutton><gs-radio-group name="shipping" label="Shipping method" required><gs-radio value="standard" checked hint="5–7 business days">Standard — $4.99</gs-radio><gs-radio value="express" hint="2–3 business days">Express — $12.99</gs-radio><gs-radio value="overnight" hint="Next business day">Overnight — $24.99</gs-radio></gs-radio-group><gs-textarea name="delivery-notes" label="Delivery notes" hint="Optional: gate codes, where to leave the parcel." maxlength="300"></gs-textarea><footer class="gs-flex gs-justify--end"><gs-button type="submit" variant="primary">Continue</gs-button></footer></form></main>
+</body></html>

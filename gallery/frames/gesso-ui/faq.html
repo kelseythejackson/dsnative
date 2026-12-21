@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="faq"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>FAQ</title>
+<link rel="stylesheet" href="../../assets/gesso-ui/styles.css">
+<script>
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script>
+<script defer src="../../assets/gesso-ui/screens.js"></script></head>
+<body><section class="gs-stack gs-gap--4 gs-max-width--measure"><h1 class="gs-type--headline-lg">Frequently asked questions</h1><p class="gs-type--body-lg gs-fg--subtle">Find quick answers to common questions about billing and managing your account.</p><gs-accordion heading-level="2" exclusive><gs-accordion-item open><span slot="summary">When will I be charged?</span><p>We charge your payment method on the same day each month, starting from the date you subscribed. You'll get an email receipt after every payment.</p></gs-accordion-item><gs-accordion-item><span slot="summary">How do I update my payment method?</span><p>Go to Settings, then Billing, and choose Edit next to your current card. The new method is used from your next invoice.</p></gs-accordion-item><gs-accordion-item><span slot="summary">Can I get a refund?</span><p>If you cancel within 14 days of a charge, contact support and we'll refund that payment in full. After 14 days, your plan stays active until the end of the billing period.</p></gs-accordion-item><gs-accordion-item><span slot="summary">How do I change my email address?</span><p>Open Settings, then Account, and enter your new email address. We'll send a confirmation link to the new address before the change takes effect.</p></gs-accordion-item><gs-accordion-item><span slot="summary">How do I delete my account?</span><p>In Settings, under Account, choose Delete account. Your data is removed permanently after 30 days, and you can restore your account by signing in before then.</p></gs-accordion-item></gs-accordion></section>
+</body></html>

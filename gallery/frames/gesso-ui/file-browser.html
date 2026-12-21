@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="file-browser"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>File browser</title>
+<link rel="stylesheet" href="../../assets/gesso-ui/styles.css">
+<script>
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script>
+<script defer src="../../assets/gesso-ui/screens.js"></script></head>
+<body><section class="gs-stack gs-gap--3"><h2 class="gs-type--title-md">Files</h2><gs-toolbar label="File actions"><gs-button size="s">New folder</gs-button><gs-button size="s">Rename</gs-button><gs-button size="s" variant="danger">Delete</gs-button></gs-toolbar><gs-tree label="Project files" selection="single"><gs-tree-item branch open>src<gs-tree-item branch>components<gs-tree-item>Button.ts</gs-tree-item><gs-tree-item>Card.ts</gs-tree-item></gs-tree-item><gs-tree-item branch>utils<gs-tree-item>format.ts</gs-tree-item></gs-tree-item></gs-tree-item><gs-tree-item branch>docs<gs-tree-item>getting-started.md</gs-tree-item></gs-tree-item><gs-tree-item selected>README.md</gs-tree-item></gs-tree></section>
+</body></html>

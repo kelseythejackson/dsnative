@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="account-settings"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Account settings</title>
+<link rel="stylesheet" href="../../assets/gesso-ui/styles.css">
+<script>
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script>
+<script defer src="../../assets/gesso-ui/screens.js"></script></head>
+<body><main class="gs-stack gs-gap--6 gs-max-width--md"><h1 class="gs-type--headline-lg">Account settings</h1><gs-tabs label="Account settings"><gs-tab slot="tab" selected>Profile</gs-tab><gs-tab slot="tab">Notifications</gs-tab><gs-tab slot="tab">Security</gs-tab><gs-tab-panel><form class="gs-stack gs-gap--4"><gs-input name="display-name" label="Display name" autocomplete="nickname" value="Ana Silva"></gs-input><gs-textarea name="bio" label="Bio" hint="A few words about yourself, shown on your profile." maxlength="300" value="Product designer based in Lisbon."></gs-textarea><span class="gs-cluster"><gs-button type="submit" variant="primary">Save</gs-button></span></form></gs-tab-panel><gs-tab-panel><section class="gs-stack gs-gap--4"><gs-switch name="notify-email" label="Email notifications" hint="Get updates about your account by email." checked></gs-switch><gs-switch name="notify-push" label="Push notifications" hint="Get alerts on your devices."></gs-switch><gs-switch name="notify-digest" label="Weekly digest" hint="A summary of activity every Monday." checked></gs-switch></section></gs-tab-panel><gs-tab-panel><section class="gs-stack gs-gap--6"><section class="gs-stack gs-gap--2"><h2 class="gs-type--title-md">Password</h2><p class="gs-fg--subtle">Choose a strong password you don't use anywhere else.</p><span class="gs-cluster"><gs-button>Change password</gs-button></span></section><section class="gs-stack gs-gap--2"><h2 class="gs-type--title-md">Two-factor sign-in</h2><p class="gs-prose">Two-factor sign-in adds a second step when you sign in: after your password, you enter a code from an authenticator app or a text message. Even if someone learns your password, they can't get into your account without that code.</p></section></section></gs-tab-panel></gs-tabs></main>
+</body></html>

@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="storage"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Storage</title>
+<link rel="stylesheet" href="../../assets/gesso-ui/styles.css">
+<script>
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script>
+<script defer src="../../assets/gesso-ui/screens.js"></script></head>
+<body><main class="gs-stack gs-gap--6 gs-max-width--md"><h1 class="gs-type--headline-md">Storage</h1><gs-meter label="Storage used" value="72" max="100" low="70" high="90" optimum="0" value-text="72 GB of 100 GB used"></gs-meter><gs-alert variant="warning"><span slot="heading">Storage almost full</span><span class="gs-flank gs-gap--4 gs-align--center"><span>You've used 72 GB of your 100 GB. Upgrade to keep uploading files.</span><gs-button variant="primary" size="s">Upgrade</gs-button></span></gs-alert><section class="gs-stack gs-gap--3" aria-labelledby="uploads-title"><h2 id="uploads-title" class="gs-type--title-md">Uploads in progress</h2><ul class="gs-reset-list gs-stack gs-gap--4"><li><gs-progress label="vacation-photos.zip" value="0.45" value-text="45%"></gs-progress></li><li><gs-progress label="project-backup.tar" value="0.8" value-text="80%"></gs-progress></li><li><gs-progress label="presentation-final.mp4" value="0.12" value-text="12%"></gs-progress></li></ul></section></main>
+</body></html>

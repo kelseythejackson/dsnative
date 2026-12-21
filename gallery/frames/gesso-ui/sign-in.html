@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="sign-in"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Sign in</title>
+<link rel="stylesheet" href="../../assets/gesso-ui/styles.css">
+<script>
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script>
+<script defer src="../../assets/gesso-ui/screens.js"></script></head>
+<body><main class="gs-max-width--sm"><form class="gs-stack gs-gap--4" aria-labelledby="signin-title"><h1 id="signin-title" class="gs-type--headline-md">Sign in</h1><gs-input name="email" type="email" autocomplete="email" label="Email" required></gs-input><gs-input name="password" type="password" autocomplete="current-password" label="Password" required></gs-input><gs-checkbox name="remember" label="Keep me signed in"></gs-checkbox><gs-button type="submit" variant="primary">Sign in</gs-button><p><gs-link><a href="/forgot-password">Forgot your password?</a></gs-link></p></form></main>
+</body></html>

@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en" data-screen="orders-table"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Orders table</title>
+<link rel="stylesheet" href="../../assets/gesso-ui/styles.css">
+<script>
+window.__dsnative = { errors: [] }
+addEventListener('error', e => window.__dsnative.errors.push({ kind: 'uncaught', message: String(e.error && e.error.message || e.message) }))
+let lastHeight = 0
+const report = () => { const h = Math.ceil(document.documentElement.scrollHeight); if (h !== lastHeight && parent !== window) { lastHeight = h; parent.postMessage({ type: 'dsnative-frame', height: h, errors: window.__dsnative.errors.length }, '*') } }
+addEventListener('load', () => { report(); new ResizeObserver(report).observe(document.documentElement) })
+</script>
+<script defer src="../../assets/gesso-ui/screens.js"></script></head>
+<body><main class="gs-stack gs-gap--4"><gs-breadcrumb><gs-breadcrumb-item href="/">Home</gs-breadcrumb-item><gs-breadcrumb-item href="/store/">Store</gs-breadcrumb-item><gs-breadcrumb-item href="/store/orders/" current>Orders</gs-breadcrumb-item></gs-breadcrumb><h1 class="gs-type--headline-lg">Orders</h1><gs-table striped><table><caption>Recent orders</caption><thead><tr><th data-sort>Order</th><th data-sort>Customer</th><th data-sort>Date</th><th data-sort="number">Total</th><th data-sort>Status</th></tr></thead><tbody><tr><th scope="row">#10421</th><td>Ana Silva</td><td><time datetime="2025-03-14">Mar 14, 2025</time></td><td>$128.40</td><td><span class="gs-fg--success gs-weight--strong">Paid</span></td></tr><tr><th scope="row">#10420</th><td>Ben Okafor</td><td><time datetime="2025-03-13">Mar 13, 2025</time></td><td>$59.00</td><td><span class="gs-fg--warning gs-weight--strong">Pending</span></td></tr><tr><th scope="row">#10419</th><td>Chen Wei</td><td><time datetime="2025-03-12">Mar 12, 2025</time></td><td>$342.75</td><td><span class="gs-fg--success gs-weight--strong">Paid</span></td></tr><tr><th scope="row">#10418</th><td>Dana Novak</td><td><time datetime="2025-03-11">Mar 11, 2025</time></td><td>$24.99</td><td><span class="gs-fg--danger gs-weight--strong">Refunded</span></td></tr><tr><th scope="row">#10417</th><td>Elif Kaya</td><td><time datetime="2025-03-10">Mar 10, 2025</time></td><td>$87.20</td><td><span class="gs-fg--success gs-weight--strong">Paid</span></td></tr><tr><th scope="row">#10416</th><td>Felix Moreau</td><td><time datetime="2025-03-09">Mar 9, 2025</time></td><td>$199.00</td><td><span class="gs-fg--warning gs-weight--strong">Pending</span></td></tr></tbody></table></gs-table></main>
+</body></html>
