@@ -427,10 +427,40 @@ rule off.
 | `allowStoryPropsOnOpenTypes` | `true` | on components whose types accept any prop (Primer's `Stack.Item`), props the library's stories use are allowed (`grow`); CSS-like names (`marginTop`) are not |
 | `propOverrides` | `{}` | extra props per component id, e.g. `{ "Stack.Item": ["grow"] }`; also silences type errors about them |
 | `includeExperimental` / `includeDeprecated` | `true` / `false` | |
-| `previewProviders` | detected | React: ids of the provider components wrapped around a rendered screen |
+| `previewProviders` | detected | React: ids of the provider components wrapped around a rendered screen, each rendered without props |
+| `setup` | none | React: a module whose `Wrapper` goes around every rendered screen instead, for providers that need props ([below](#providers-that-need-props)). Can't be combined with `previewProviders` |
 | `escapeHatchAttributes` | `style` | web components: violations |
 | `inlineSvgIcons` | `true` | web components: inline SVG icons are allowed inside the library's elements |
 | `allowedClasses` | none | web components: class names to allow besides the library's utility classes |
+
+### Providers that need props
+
+dsnative wraps a rendered screen in the library's own providers when they work without props. One
+that needs a value, such as a theme object, has to come from you; `ingest` names the providers it
+can't supply. Write a module that exports `Wrapper`, and name it in `dsnative.config.json`:
+
+```jsx
+// dsnative.setup.jsx, with "setup": "dsnative.setup.jsx" in dsnative.config.json
+import { ThemeProvider } from '@acme/ds'
+import { theme } from './src/theme'
+import './src/global.css'
+
+export function Wrapper({ children }) {
+  return <ThemeProvider theme={theme}>{children}</ThemeProvider>
+}
+```
+
+- The path is relative to the config file. Use `.jsx` or `.tsx` when the module contains JSX.
+- `Wrapper` replaces the detected providers, so include every one the library needs.
+- It is your code, so it may import anything. Generated screens still import only from the
+  catalog, and can't import the setup module.
+- It is used by render checks, the studio preview and the gallery. The render check leaves out
+  CSS, as it does for the library's own.
+- Before the first model call, dsnative renders an empty screen inside it. If the module doesn't
+  bundle, throws or never renders its children, the run stops there and costs nothing. Network
+  requests are blocked, so it can't wait for one.
+- A gallery's `screens.js` contains the setup module and everything it imports. Don't import
+  anything into it that you wouldn't publish.
 
 ## Releasing
 

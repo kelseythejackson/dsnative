@@ -32,9 +32,14 @@ under that name still work.
   open a local web UI to generate, edit, re-check and preview screens.
 - Policy settings in `dsnative.config.json` (escape hatches, allowed HTML, polymorphic values,
   per-component overrides).
+- `setup` in `dsnative.config.json` names a module whose `Wrapper` goes around every rendered React
+  screen, for providers that need props, such as a theme object. It is checked before any model
+  call, and `ingest` names the providers that need it.
 
 ### Fixed
 
+- The gallery wraps React screens in the providers named by `previewProviders`, as render checks and
+  the studio do. It ignored the setting before.
 - Prop types read from TypeScript declarations asked for type aliases with a misspelled flag, so
   the setting never applied. It is spelled correctly now; Primer's catalog comes out the same.
 - `ingest --config=<path>` with the config in another folder wrote the design system's paths

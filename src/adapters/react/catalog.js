@@ -55,6 +55,14 @@ export async function extractReactCatalog(config, { projectRoot = config.baseDir
       (c.status === 'stable' || (c.status === 'experimental' && config.includeExperimental) || (c.status === 'deprecated' && config.includeDeprecated))
   }
 
+  // Providers dsnative can't supply by itself: it has no value for their required props.
+  const unsupplied = config.setup || config.previewProviders ? [] : components.filter(c => c.role === 'provider' && c.status === 'stable' && !c.parent && c.props.some(p => p.required && p.name !== 'children'))
+  if (unsupplied.length) {
+    const note = `Screens render without ${unsupplied.map(c => `<${c.name}> (needs ${c.props.filter(p => p.required && p.name !== 'children').map(p => p.name).join(', ')})`).join(', ')}. To supply ${unsupplied.length === 1 ? 'it' : 'them'}, export a Wrapper from a module and name it as "setup" in dsnative.config.json.`
+    log(note)
+    diagnostics.push(note)
+  }
+
   // Inherited HTML/ARIA props are shared by many components; store each distinct set once.
   const attributeSets = {}
   for (const c of components) {

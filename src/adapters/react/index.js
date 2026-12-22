@@ -34,8 +34,8 @@ export default {
    * @param {string} code
    * @param {import('../../types.js').ScreenOptions} [options]
    */
-  async preview(code, { catalog, projectRoot, lang, providers } = {}) {
-    const b = await bundleScreen(code, { catalog, projectRoot, lang, providers })
+  async preview(code, { catalog, projectRoot, lang, providers, setup } = {}) {
+    const b = await bundleScreen(code, { catalog, projectRoot, lang, providers, setup })
     return { body: '<div id="root"></div>', js: b.js, css: b.css, errors: b.errors }
   },
 
@@ -44,8 +44,8 @@ export default {
    * @param {any[]} screens
    * @param {import('../../types.js').ScreenOptions} [options]
    */
-  async gallery(screens, { catalog, projectRoot, providers } = {}) {
-    const b = await bundleScreenSet(screens, { catalog, projectRoot, providers })
+  async gallery(screens, { catalog, projectRoot, providers, setup } = {}) {
+    const b = await bundleScreenSet(screens, { catalog, projectRoot, providers, setup })
     return {
       assets: { 'screens.js': b.js, 'styles.css': b.css },
       errors: b.errors,

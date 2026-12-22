@@ -22,6 +22,7 @@
  * @property {string} [projectRoot] where the design system's packages resolve from
  * @property {string} [lang] 'jsx' or 'tsx'
  * @property {string[]} [providers] components to wrap a React screen in
+ * @property {string} [setup] a module whose Wrapper wraps a React screen instead, relative to projectRoot
  * @property {number} [waitMs]
  * @property {number} [timeoutMs]
  */

@@ -35,6 +35,7 @@ export const REACT_DEFAULTS = {
 /** Config keys only React design systems have, with their types (see src/config-schema.js). */
 export const REACT_CONFIG_KEYS = {
   typesFrom: 'string',
+  setup: 'string',
   companionPackages: 'strings',
   escapeHatchProps: 'strings',
   polymorphicProps: 'strings',

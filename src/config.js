@@ -15,6 +15,9 @@ export function assertConfig(raw, configPath) {
 /** The config file as written, checked. Policy overrides are read from this. */
 export const readConfig = configPath => assertConfig(readJsonFile(configPath), configPath)
 
+/** What a config says about the app around a screen: the options every render, preview and gallery takes. */
+export const renderSettings = policy => ({ providers: policy?.previewProviders, setup: policy?.setup })
+
 /** The config for building a catalog: checked, with defaults filled in and paths made absolute. */
 export function loadConfig(configPath) {
   const abs = path.resolve(configPath)

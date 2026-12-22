@@ -17,6 +17,7 @@ import { adapterForCatalog } from '../adapters/index.js'
 import { readCatalog } from '../catalog.js'
 import { licenseNotices } from './licenses.js'
 import { configFile } from '../names.js'
+import { readConfig, renderSettings } from '../config.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const pkg = JSON.parse(fs.readFileSync(path.join(here, '../../package.json'), 'utf8'))
@@ -110,7 +111,10 @@ export async function buildGallery({ evalDirs, outDir, home = null, log = _ => {
       if (fs.existsSync(file)) full.set(r.id, JSON.parse(fs.readFileSync(file, 'utf8')))
     }
     const screens = results.map(r => ({ id: r.id, code: full.get(r.id)?.code || '', lang: full.get(r.id)?.lang || adapter.defaultLang })).filter(s => s.code.trim())
-    const built = await adapter.gallery(screens, { catalog, projectRoot })
+    // The same providers or setup module the eval's render checks used.
+    const configPath = configFile(projectRoot)
+    const settings = renderSettings(fs.existsSync(configPath) ? readConfig(configPath) : null)
+    const built = await adapter.gallery(screens, { catalog, projectRoot, ...settings })
     if (built.errors.length) throw new Error(`Bundling ${ds.name} for the gallery failed:\n${built.errors.map(e => e.message).join('\n')}`)
 
     const assetDir = path.join(out, 'assets', slug)

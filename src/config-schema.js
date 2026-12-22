@@ -52,6 +52,7 @@ export function checkConfig(raw) {
     const [expected, ok] = TYPES[keys[key]]
     if (!ok(value)) problems.push(`"${key}" must be ${expected} (got ${shown(value)}).`)
   }
+  if (Object.hasOwn(keys, 'setup') && raw.setup && raw.previewProviders) problems.push('"setup" and "previewProviders" cannot both be set: the setup module\'s Wrapper supplies every provider. Remove "previewProviders".')
   return problems
 }
 
