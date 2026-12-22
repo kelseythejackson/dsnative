@@ -6,6 +6,7 @@ import { createValidator } from './validate/index.js'
 import { generateScreen, anthropicCaller } from './generate/index.js'
 import { renderHeadless, checkRenderSetup, closeBrowser } from './render/headless.js'
 import { adapterForCatalog } from './adapters/index.js'
+import { renderSettings } from './config.js'
 
 /**
  * @param {import('./types.js').PipelineOptions} options
@@ -19,7 +20,7 @@ export function createPipeline({ catalog, projectRoot, policy, lang, model, effo
   if (!buildPrompt) throw new Error(`There is no baseline prompt for ${adapter.label} design systems yet.`)
   const system = buildPrompt(catalog, { policy, lang })
   const caller = callModel || anthropicCaller()
-  const renderOpts = { catalog, projectRoot, lang, providers: policy?.previewProviders }
+  const renderOpts = { catalog, projectRoot, lang, ...renderSettings(policy) }
   // Checked once while it holds. A failure is not remembered, so fixing the setup is enough.
   let setup = null
   const checkSetup = () => (setup ||= checkRenderSetup(renderOpts).catch(e => { setup = null; throw e }))

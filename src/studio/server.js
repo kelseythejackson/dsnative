@@ -9,6 +9,7 @@ import { createPipeline, slugify, writeResult } from '../pipeline.js'
 import { createValidator } from '../validate/index.js'
 import { renderHeadless, closeBrowser } from '../render/headless.js'
 import { adapterForCatalog } from '../adapters/index.js'
+import { renderSettings } from '../config.js'
 import { fontStyle } from '../fonts.js'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -51,8 +52,9 @@ export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400,
     // Keyed with the token, so a preview's address cannot be worked out from its code.
     const hash = crypto.createHmac('sha256', token).update(lang + '\0' + code).digest('hex').slice(0, 16)
     let b = usePreview(hash)
-    if (!b) {
-      b = await adapter.preview(code, { catalog, projectRoot, lang, providers: policy?.previewProviders })
+    // A setup module and the theme it imports can change while the studio is open.
+    if (!b || policy?.setup) {
+      b = await adapter.preview(code, { catalog, projectRoot, lang, ...renderSettings(policy) })
       bundles.set(hash, b)
       for (const old of bundles.keys()) { if (bundles.size <= maxPreviews) break; bundles.delete(old) }
     }
@@ -206,7 +208,7 @@ export function startStudio({ catalog, projectRoot, outDir, policy, port = 4400,
         const code = body.code
         const lang = langOf(body.lang)
         const validation = validator.validate(code || '', { lang })
-        const render = validation.violations.some(v => v.rule === 'syntax-error') ? null : await renderHeadless(code, { catalog, projectRoot, lang, providers: policy?.previewProviders })
+        const render = validation.violations.some(v => v.rule === 'syntax-error') ? null : await renderHeadless(code, { catalog, projectRoot, lang, ...renderSettings(policy) })
         const preview = render ? await previewFor(code, lang) : null
         return send(res, 200, { validation, render, preview })
       }

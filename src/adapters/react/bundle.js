@@ -1,5 +1,6 @@
 // Bundle a generated screen with esbuild: the screen module, wrapped in the design system's
 // providers, mounted with react-dom. Used by the headless render check and the preview.
+import fs from 'node:fs'
 import path from 'node:path'
 import * as esbuild from 'esbuild'
 import { metafileInputs } from '../../gallery/licenses.js'
@@ -32,8 +33,32 @@ export function pickProviders(catalog, override) {
     .sort((a, b) => (/theme/i.test(b.name) ? 1 : 0) - (/theme/i.test(a.name) ? 1 : 0) || a.name.localeCompare(b.name))
 }
 
-/** Import lines for the providers, and the JSX that opens and closes them around a screen. */
-function providerParts(providers) {
+/**
+ * The project's setup module: a file the user writes that exports `Wrapper`, for providers that
+ * need props (a theme object, say). It is the user's own code, so unlike a screen it may import
+ * anything. Returns its absolute path, or null when there is none.
+ */
+const setupFile = (setup, projectRoot) => (setup ? path.resolve(projectRoot, setup) : null)
+
+const ENTRY = 'dsnative-entry.jsx'
+
+/** A build that failed because of the setup module, not the screen: a setup problem. */
+function setupFailure(setup, projectRoot, errors) {
+  if (!setup) return null
+  const fail = message => ({ js: '', css: '', environment: true, errors: [{ kind: 'build', message, line: null }], providers: [] })
+  if (!fs.existsSync(setupFile(setup, projectRoot))) return fail(`The setup module ${setup} does not exist ("setup" in dsnative.config.json, looked for in ${projectRoot}).`)
+  if (errors.some(e => /^No matching export .* for import "Wrapper"/.test(e.text))) return fail(`The setup module ${setup} must export a component named Wrapper: export function Wrapper({ children }) { … }`)
+  // Errors in the screen are its own fault; ones in the entry or an installed package are
+  // reported as they are without a setup module. esbuild names a virtual file 'dsnative:<path>'.
+  const inScreen = e => !!e.location?.file.startsWith('dsnative:')
+  const own = errors.filter(e => e.location && !inScreen(e) && path.basename(e.location.file) !== ENTRY && !/(^|[\\/])node_modules[\\/]/.test(e.location.file))
+  if (!own.length || errors.some(inScreen)) return null
+  return fail(`The setup module ${setup} did not bundle:\n${own.map(e => `  ${path.basename(e.location.file)}:${e.location.line}: ${e.text}`).join('\n')}`)
+}
+
+/** Import lines for what wraps a screen, and the JSX that opens and closes it. */
+function providerParts(providers, setupPath) {
+  if (setupPath) return { imports: [`import { Wrapper as SetupWrapper } from ${JSON.stringify(setupPath)}`], open: '<SetupWrapper>', close: '</SetupWrapper>' }
   const byPath = new Map()
   for (const p of providers) {
     if (!byPath.has(p.importPath)) byPath.set(p.importPath, [])
@@ -44,8 +69,8 @@ function providerParts(providers) {
   return { imports, open: aliases.map(a => `<${a}>`).join(''), close: [...aliases].reverse().map(a => `</${a}>`).join('') }
 }
 
-function entrySource(providers, { mountId = 'root', hooks = true } = {}) {
-  const { imports, open, close } = providerParts(providers)
+function entrySource(providers, { mountId = 'root', hooks = true, setupPath = null } = {}) {
+  const { imports, open, close } = providerParts(providers, setupPath)
   return `
 import * as React from 'react'
 import { createRoot } from 'react-dom/client'
@@ -71,8 +96,8 @@ window.__dsnative.mounted = true
  * @param {string} code
  * @param {import('../../types.js').ScreenOptions & { cssMode?: string, minify?: boolean }} [options]
  */
-export async function bundleScreen(code, { catalog, projectRoot = process.cwd(), lang = 'jsx', providers, cssMode = 'bundle', minify = false } = {}) {
-  const provs = pickProviders(catalog, providers)
+export async function bundleScreen(code, { catalog, projectRoot = process.cwd(), lang = 'jsx', providers, setup, cssMode = 'bundle', minify = false } = {}) {
+  const provs = setup ? [] : pickProviders(catalog, providers)
   const allowed = allowedImports(catalog)
   const screenPlugin = {
     name: 'dsnative-screen',
@@ -87,7 +112,7 @@ export async function bundleScreen(code, { catalog, projectRoot = process.cwd(),
   }
   try {
     const result = await esbuild.build({
-      stdin: { contents: entrySource(provs), loader: 'jsx', resolveDir: projectRoot, sourcefile: 'dsnative-entry.jsx' },
+      stdin: { contents: entrySource(provs, { setupPath: setupFile(setup, projectRoot) }), loader: 'jsx', resolveDir: projectRoot, sourcefile: ENTRY },
       bundle: true,
       write: false,
       outdir: path.join(projectRoot, '.dsnative', 'out'),
@@ -105,6 +130,8 @@ export async function bundleScreen(code, { catalog, projectRoot = process.cwd(),
     const css = result.outputFiles.find(f => f.path.endsWith('.css'))?.text || ''
     return { js, css, errors: [], providers: provs.map(p => p.id) }
   } catch (e) {
+    const broken = setupFailure(setup, projectRoot, e.errors || [])
+    if (broken) return broken
     const errors = (e.errors || [{ text: e.message }]).map(x => ({ kind: 'build', message: x.text, line: x.location?.line ?? null }))
     const missing = [...new Set(errors.map(x => x.message.match(UNRESOLVED)?.[1]).filter(Boolean))]
     // An import the bundler refused, or a syntax error, is the code's fault and is reported first.
@@ -124,13 +151,13 @@ export async function bundleScreen(code, { catalog, projectRoot = process.cwd(),
  * @param {any[]} screens
  * @param {import('../../types.js').ScreenOptions} [options]
  */
-export async function bundleScreenSet(screens, { catalog, projectRoot = process.cwd(), providers } = {}) {
-  const provs = pickProviders(catalog, providers)
+export async function bundleScreenSet(screens, { catalog, projectRoot = process.cwd(), providers, setup } = {}) {
+  const provs = setup ? [] : pickProviders(catalog, providers)
   const allowed = allowedImports(catalog)
   const failed = {}
   const build = async list => {
     const byId = new Map(list.map(s => [s.id, s]))
-    const { imports, open, close } = providerParts(provs)
+    const { imports, open, close } = providerParts(provs, setupFile(setup, projectRoot))
     const entry = `
 import * as React from 'react'
 import { createRoot } from 'react-dom/client'
@@ -170,7 +197,9 @@ else load().then(m => {
   const ok = []
   for (const s of screens) {
     if (!s.code?.trim()) { failed[s.id] = ['No code.']; continue }
-    const one = await bundleScreen(s.code, { catalog, projectRoot, lang: s.lang, providers, cssMode: 'empty' })
+    const one = await bundleScreen(s.code, { catalog, projectRoot, lang: s.lang, providers, setup, cssMode: 'empty' })
+    // A broken setup module breaks every screen, so there is no gallery to build.
+    if (setup && one.environment) return { js: '', css: '', errors: one.errors, inputs: [], failed }
     if (one.errors.length) failed[s.id] = one.errors.map(e => e.message)
     else ok.push(s)
   }
