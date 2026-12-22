@@ -15,6 +15,12 @@ under that name still work.
   placement rules, examples and tokens. It reads React libraries (TypeScript declarations or
   PropTypes, Storybook stories, docs) and web component libraries (a Custom Elements Manifest,
   HTML examples in the docs, utility-class stylesheets), and writes a report beside the catalog.
+- React components exported as a group (`export * as Dialog`) are recognized: `<Dialog.Root>` and its parts
+  validate, and the same parts under flat names (`DialogContent`) count as one component.
+- `dsnative doctor` checks how well dsnative can work with a design system, with no model calls and
+  without writing anything: what ingest finds, how big the prompt is, whether the validator accepts
+  correct code and catches mistakes, whether the setup works, and whether each component renders
+  on its own. `--json` prints the full report; exit code 2 when it isn't usable.
 - `dsnative validate` checks screens against the catalog: unknown components, props and values,
   raw HTML, styling escape hatches, hard-coded colors and sizes, placement, and, for React, a
   type check against the library's own declarations. Exit code 2 when a screen fails.
@@ -38,6 +44,16 @@ under that name still work.
 
 ### Fixed
 
+- React parts without examples were always told to go inside the parent in their name, which is wrong
+  where the dot only groups things (Ant Design's `Input.TextArea`, `Typography.Text`). Ingest now
+  renders each such part with and without that parent and drops the rules that don't hold.
+- One docs code block that isn't valid code (two imports of the same name, say) stopped ingest. It
+  is now skipped and reported in the ingest notes.
+- A component with several call signatures took its props from the first alone, so MUI's `<Button>`
+  seemed to require `href`. A prop is now required only when every signature requires it, and props
+  that one variant forbids are described by a variant that takes them.
+- A part placed outside its parent went unnoticed in a screen written as
+  `export default function Screen()`: the export was taken for a use elsewhere.
 - The gallery wraps React screens in the providers named by `previewProviders`, as render checks and
   the studio do. It ignored the setting before.
 - Prop types read from TypeScript declarations asked for type aliases with a misspelled flag, so

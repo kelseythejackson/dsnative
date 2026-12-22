@@ -83,7 +83,7 @@ function renderComponent(c, catalog, policy, shared = new Map()) {
   if (c.inheritedPropsSet) tags.push(c.openProps ? '+standard HTML attributes' : '+HTML attributes')
   if (c.rules?.requiresAncestor) {
     const parent = catalog.components[c.rules.requiresAncestor]?.name || c.rules.requiresAncestor
-    tags.push(`must be inside <${parent}>`)
+    tags.push(`${c.rules.evidence === 'naming' ? 'usually' : 'must be'} inside <${parent}>`)
   }
   lines.push(head + (tags.length ? ` [${tags.join('; ')}]` : ''))
   const desc = firstSentence(c.description, 160)
@@ -153,7 +153,7 @@ Return JSON with:
 - No raw colors (hex, rgb, hsl). No hard-coded spacing in px/rem; use the components' spacing props.${policy.allowRawSizesOnSizeProps ? ' Raw sizes are allowed only on props named like width/height/size.' : ''}
 - Polymorphic props (${policy.polymorphicProps.join(', ')}) take only the values listed for that component.
 - Required props (no "?") must be passed. Props spread ({...props}) onto system components are not allowed.
-- Subcomponents marked "must be inside" must be nested inside that parent (directly or through your own local component).
+- Subcomponents marked "must be inside" must be nested inside that parent (directly or through your own local component). "usually inside" is a guess from the name.
 - Local helper components are fine if they are built only from system components. Keep the screen in one file.
 - Deprecated components are not listed and must not be used.
 - If something the request asks for is not in the catalog, do not build a substitute from raw HTML or invent it: leave it out or use the closest real component, and report it in "gaps".`)

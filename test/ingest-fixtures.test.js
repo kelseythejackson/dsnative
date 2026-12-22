@@ -1,4 +1,4 @@
-import { test, before } from 'node:test'
+import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import fs from 'node:fs'
@@ -6,6 +6,7 @@ import os from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { detectConfig } from '../src/config.js'
 import { buildCatalog } from '../src/ingest/index.js'
+import { closeBrowser } from '../src/render/browser.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 let acme, legacy
@@ -14,6 +15,7 @@ before(async () => {
   acme = await buildCatalog(detectConfig('test/fixtures/acme-ds', root).config, { projectRoot: root })
   legacy = await buildCatalog(detectConfig('test/fixtures/legacy-ds', root).config, { projectRoot: root })
 })
+after(() => closeBrowser())
 
 const prop = (cat, id, name) => cat.components[id].props.find(p => p.name === name)
 

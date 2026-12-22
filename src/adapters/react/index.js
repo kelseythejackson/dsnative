@@ -3,10 +3,12 @@
 import { REACT_DEFAULTS, REACT_CONFIG_KEYS, detectReactConfig } from './config.js'
 import { extractReactCatalog } from './catalog.js'
 import { createValidator } from './validate/index.js'
+import { checkReactValidator } from './validate/selfcheck.js'
 import { buildSystemPrompt, buildUserPrompt, buildFeedbackPrompt } from './prompt.js'
 import { buildBaselinePrompt } from './baseline.js'
 import { bundleScreen, bundleScreenSet } from './bundle.js'
 import { renderReactScreen, checkReactSetup } from './render.js'
+import { probeReactComponents, checkReactNesting } from './probes.js'
 
 export default {
   name: 'react',
@@ -21,11 +23,17 @@ export default {
   detect: detectReactConfig,
 
   extractCatalog: extractReactCatalog,
+  /** After ingest: do parts need the parents their names suggest? */
+  checkNesting: checkReactNesting,
   createValidator,
   prompts: { buildSystemPrompt, buildUserPrompt, buildFeedbackPrompt, buildBaselinePrompt },
   render: renderReactScreen,
   /** Setup problems to report before any model call. */
   checkSetup: checkReactSetup,
+  /** Renders every component on its own, for `dsnative doctor`. */
+  probeComponents: probeReactComponents,
+  /** Tries the validator on screens whose answer is known, for `dsnative doctor`. */
+  checkValidator: checkReactValidator,
   /** React's console errors while rendering (bad nesting, missing keys): warnings worth a retry. */
   renderWarning: { rule: 'react-warning', label: 'React reported while rendering', retry: true },
 

@@ -1,0 +1,7 @@
+{
+  "name": "@grouped/ds",
+  "version": "1.0.0",
+  "type": "module",
+  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "peerDependencies": { "react": ">=18" }
+}

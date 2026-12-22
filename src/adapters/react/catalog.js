@@ -56,7 +56,7 @@ export async function extractReactCatalog(config, { projectRoot = config.baseDir
   }
 
   // Providers dsnative can't supply by itself: it has no value for their required props.
-  const unsupplied = config.setup || config.previewProviders ? [] : components.filter(c => c.role === 'provider' && c.status === 'stable' && !c.parent && c.props.some(p => p.required && p.name !== 'children'))
+  const unsupplied = config.setup || config.previewProviders ? [] : components.filter(c => c.role === 'provider' && c.status === 'stable' && !c.parent && !c.group && c.props.some(p => p.required && p.name !== 'children'))
   if (unsupplied.length) {
     const note = `Screens render without ${unsupplied.map(c => `<${c.name}> (needs ${c.props.filter(p => p.required && p.name !== 'children').map(p => p.name).join(', ')})`).join(', ')}. To supply ${unsupplied.length === 1 ? 'it' : 'them'}, export a Wrapper from a module and name it as "setup" in dsnative.config.json.`
     log(note)
@@ -87,8 +87,10 @@ export async function extractReactCatalog(config, { projectRoot = config.baseDir
   // 3. Stories and docs
   const byName = new Map()
   for (const c of components) {
-    if (!byName.has(c.name)) byName.set(c.name, [])
-    byName.get(c.name).push(c)
+    for (const name of [c.name, ...(c.aliases || []).map(a => a.name)]) {
+      if (!byName.has(name)) byName.set(name, [])
+      byName.get(name).push(c)
+    }
   }
   const RANK = { stable: 0, experimental: 1, deprecated: 2 }
   /**
@@ -115,7 +117,8 @@ export async function extractReactCatalog(config, { projectRoot = config.baseDir
     files: storyFiles, lookup, classifySource, escapeHatchProps: config.escapeHatchProps, baseDir: localRoots[0],
   })
   const docFiles = config.docs.length ? globFiles(config.docs, { ignore: ['**/node_modules/**', '**/CHANGELOG.md'] }) : []
-  const docs = extractDocs({ files: docFiles, lookup, classifySource, escapeHatchProps: config.escapeHatchProps, baseDir: localRoots[0] })
+  const { docs, skipped } = extractDocs({ files: docFiles, lookup, classifySource, escapeHatchProps: config.escapeHatchProps, baseDir: localRoots[0] })
+  if (skipped.length) diagnostics.push(`Skipped ${skipped.length} code block${skipped.length === 1 ? '' : 's'} in the docs that ${skipped.length === 1 ? 'is' : 'are'} not valid code: ${skipped.slice(0, 3).join('; ')}${skipped.length > 3 ? '; …' : ''}`)
   const examples = [...stories, ...docs]
   log(`Parsed ${storyFiles.length} story files -> ${stories.length} stories; ${docs.length} doc snippets`)
 

@@ -69,17 +69,18 @@ export function buildIndex(catalog) {
   const byPathName = new Map()
   const exportsByPath = new Map()
   const entryPaths = new Set((catalog.designSystem.entryPoints || []).map(e => e.importPath))
+  const exportsOf = src => { if (!exportsByPath.has(src)) exportsByPath.set(src, new Map()); return exportsByPath.get(src) }
   for (const c of components) {
     entryPaths.add(c.importPath)
     byPathName.set(`${c.importPath}::${c.name}`, c)
-    if (!c.parent) {
-      if (!exportsByPath.has(c.importPath)) exportsByPath.set(c.importPath, new Map())
-      exportsByPath.get(c.importPath).set(c.exportName || c.name, { kind: 'component', comp: c })
-    }
+    const names = c.group || c.parent ? [] : [{ name: c.exportName || c.name, importPath: c.importPath }]
+    // The same component under a flat name (DialogContent for Dialog.Content).
+    for (const a of c.aliases || []) { names.push(a); byPathName.set(`${a.importPath}::${a.name}`, c) }
+    for (const n of names) exportsOf(n.importPath).set(n.name, { kind: 'component', comp: c })
+    if (c.group) exportsOf(c.importPath).set(c.exportName, { kind: 'group', name: c.exportName })
   }
   for (const h of catalog.hooks || []) {
-    if (!exportsByPath.has(h.importPath)) exportsByPath.set(h.importPath, new Map())
-    exportsByPath.get(h.importPath).set(h.name, { kind: 'hook', hook: h })
+    exportsOf(h.importPath).set(h.name, { kind: 'hook', hook: h })
   }
   const companions = new Map(Object.entries(catalog.companions || {}).map(([name, c]) => [name, new Set(c.exports)]))
   const tokenNames = new Set((catalog.tokens || []).map(t => t.name))
@@ -102,7 +103,7 @@ function htmlHint(index, tag) {
   for (const c of index.components) {
     if (!c.allowed || c.parent) continue
     const parts = c.name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[\s.]+/)
-    if (words.some(w => parts.includes(w))) hits.push(c.exportName || c.name)
+    if (words.some(w => parts.includes(w))) hits.push(c.group ? c.name : c.exportName || c.name)
   }
   return [...new Set(hits)].sort((a, b) => a.length - b.length).slice(0, 4)
 }
@@ -430,6 +431,8 @@ function runStatic(code, index, { requireDefaultExport = true, policy: policyOve
         // An experimental entry point may re-export something the catalog lists under a stable path.
         const anyPath = index.components.find(c => c.name === full)
         if (anyPath) return { kind: 'component', comp: anyPath }
+        const parts = index.components.filter(c => c.group === full && c.allowed).map(c => c.name)
+        if (parts.length) return { kind: 'unknown', name, why: `<${name}> is a group of components, not a component itself.`, hint: `Its parts: ${parts.slice(0, 12).join(', ')}.` }
         const parent = full.split('.').slice(0, -1).join('.')
         const siblings = index.components.filter(c => c.importPath === imp.source && c.name.startsWith(parent + '.') && c.name.split('.').length === full.split('.').length).map(c => c.name)
         return { kind: 'unknown', name, why: `<${name}> is not in the catalog.`, hint: siblings.length ? `Available: ${siblings.slice(0, 12).join(', ')}.` : undefined }
@@ -466,7 +469,9 @@ function runStatic(code, index, { requireDefaultExport = true, policy: policyOve
     if (depth > 8) return null
     if (name === '(default export)') return [{ labels: chain, via: [] }]
     const binding = fn.parentPath.scope.getBinding(name)
-    const asValue = (binding?.referencePaths || []).some(r => !r.parentPath.isJSXOpeningElement() && !r.parentPath.isJSXClosingElement())
+    // Babel counts an export as a reference, but exporting the screen doesn't move it anywhere.
+    const exported = r => r.isExportDeclaration() || r.parentPath.isExportDeclaration() || r.parentPath.isExportSpecifier()
+    const asValue = (binding?.referencePaths || []).some(r => !exported(r) && !r.parentPath.isJSXOpeningElement() && !r.parentPath.isJSXClosingElement())
     if (asValue) return null // passed around as a value (renderItem={Item}): where it renders is unknown
     const uses = usagesOf(name)
     if (!uses.length) return [{ labels: chain, via: [] }] // never rendered here: it is a root (the screen itself)
@@ -612,8 +617,8 @@ function runStatic(code, index, { requireDefaultExport = true, policy: policyOve
           const strong = rule.evidence === 'stories'
           add({
             rule: 'composition', severity: strong ? 'error' : 'warning',
-            message: `<${name}> must be placed inside <${parentName}>${failing.via.length ? ` (rendered via ${failing.via.join(', ')})` : ''}.`,
-            hint: strong ? `Every one of ${rule.observed} uses in the library's stories is inside <${parentName}>.` : rule.evidence === 'naming' ? 'Inferred from the component name.' : `${rule.insideParent} of ${rule.observed} uses in stories are inside <${parentName}>.`,
+            message: `<${name}> ${rule.evidence === 'naming' ? 'usually goes' : 'must be placed'} inside <${parentName}>${failing.via.length ? ` (rendered via ${failing.via.join(', ')})` : ''}.`,
+            hint: strong ? `Every one of ${rule.observed} uses in the library's stories is inside <${parentName}>.` : rule.evidence === 'render' ? `It fails to render without it: ${rule.message}` : rule.evidence === 'naming' ? 'Inferred from the component name.' : `${rule.insideParent} of ${rule.observed} uses in stories are inside <${parentName}>.`,
             component: comp.id,
           }, opening)
         }

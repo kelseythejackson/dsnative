@@ -8,6 +8,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { detectConfig } from '../src/config.js'
 import { buildCatalog } from '../src/ingest/index.js'
+import { closeBrowser } from '../src/render/browser.js'
 import { createValidator } from '../src/validate/index.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -21,6 +22,7 @@ before(async () => {
     v[key] = createValidator({ catalog, projectRoot: root })
   }
 })
+after(() => closeBrowser())
 after(() => { for (const x of Object.values(v)) x.dispose() })
 
 /** Check one snippet: `errors` is the exact set of error rules expected; `warnings` likewise if given. */

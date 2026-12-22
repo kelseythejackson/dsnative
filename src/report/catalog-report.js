@@ -228,6 +228,7 @@ function renderDetail(id) {
     const r = c.rules
     if (r.requiresAncestor && r.evidence === 'stories') h += '<div class="rule strong">Must be placed inside <b>' + esc(r.requiresAncestor) + '</b>. Observed in all ' + r.observed + ' uses in stories. <b>Validator: error.</b></div>'
     else if (r.requiresAncestor && r.evidence === 'stories-mostly') h += '<div class="rule weak">Should be placed inside <b>' + esc(r.requiresAncestor) + '</b>. Inside it in ' + r.insideParent + ' of ' + r.observed + ' uses. <b>Validator: warning.</b></div>'
+    else if (r.requiresAncestor && r.evidence === 'render') h += '<div class="rule weak">Must be placed inside <b>' + esc(r.requiresAncestor) + '</b>. No story uses it, but it fails to render without it. <b>Validator: warning.</b></div>'
     else if (r.requiresAncestor) h += '<div class="rule weak">Probably belongs inside <b>' + esc(r.requiresAncestor) + '</b> (naming convention only; no story uses it). <b>Validator: warning.</b></div>'
     else h += '<div class="rule none">No placement rule enforced. ' + esc(r.note || '') + (r.counterexamples ? '<div class="muted" style="font-size:12px;margin-top:4px">e.g. ' + r.counterexamples.map(esc).join(', ') + '</div>' : '') + '</div>'
   } else h += '<p class="muted">Top-level component: no placement rule.</p>'

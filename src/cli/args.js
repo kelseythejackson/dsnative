@@ -45,6 +45,7 @@ const MODEL = ['model', 'effort', 'max-retries']
 const COMMANDS = {
   init: { usage: '<package-or-path>', args: [1, 1], options: [], help: 'write dsnative.config.json with detected settings' },
   ingest: { usage: '[<package-or-path>]', args: [0, 1], options: ['force'], help: 'build the catalog and its report' },
+  doctor: { usage: '[<package-or-path>]', args: [0, 1], options: ['json'], help: 'check how well dsnative can work with a design system; changes nothing' },
   validate: { usage: '<file...>', args: [1, Infinity], options: ['json', 'no-types', 'verbose', 'catalog'], help: 'check screens against the catalog' },
   generate: { usage: '"<description>"', args: [1, Infinity], options: ['tsx', 'name', ...MODEL, 'no-render', 'json', 'catalog'], help: 'generate, validate and render-check a screen' },
   eval: { usage: '<cases.json>', args: [1, 1], options: ['only', 'concurrency', 'max-cost', 'baseline', 'tsx', ...MODEL, 'catalog'], help: 'run an eval set' },

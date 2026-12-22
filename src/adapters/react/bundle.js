@@ -29,7 +29,7 @@ export function pickProviders(catalog, override) {
   const comps = Object.values(catalog.components)
   if (override) return override.map(id => catalog.components[id]).filter(Boolean)
   return comps
-    .filter(c => c.role === 'provider' && c.status === 'stable' && !c.parent && !c.props.some(p => p.required))
+    .filter(c => c.role === 'provider' && c.status === 'stable' && !c.parent && !c.group && !c.props.some(p => p.required))
     .sort((a, b) => (/theme/i.test(b.name) ? 1 : 0) - (/theme/i.test(a.name) ? 1 : 0) || a.name.localeCompare(b.name))
 }
 
@@ -89,15 +89,34 @@ window.__dsnative.mounted = true
 `
 }
 
+// For `dsnative doctor`: the module's default export is { id: () => element }, and the page mounts
+// them one by one, each in its own root inside the providers.
+function probeEntrySource(providers, setupPath) {
+  const { imports, open, close } = providerParts(providers, setupPath)
+  return `
+import * as React from 'react'
+import { createRoot } from 'react-dom/client'
+${imports.join('\n')}
+import probes from 'dsnative:screen'
+window.__dsnativeProbe = { mount(id, host, report) {
+  const Probe = id === null ? () => null : probes[id]
+  const root = createRoot(host, { onUncaughtError: report, onCaughtError: report, onRecoverableError: () => {} })
+  root.render(${open}<Probe />${close})
+  return () => root.unmount()
+} }
+`
+}
+
 /**
  * Returns { js, css, errors }. `platform`: 'browser'. `cssMode`: 'bundle' keeps the CSS,
  * 'empty' drops it (headless check). `environment` is true when a package could not be found:
  * a setup problem, since the screen's own imports are limited to the catalog's.
  * @param {string} code
- * @param {import('../../types.js').ScreenOptions & { cssMode?: string, minify?: boolean }} [options]
+ * @param {import('../../types.js').ScreenOptions & { cssMode?: string, minify?: boolean, probes?: boolean }} [options]
  */
-export async function bundleScreen(code, { catalog, projectRoot = process.cwd(), lang = 'jsx', providers, setup, cssMode = 'bundle', minify = false } = {}) {
+export async function bundleScreen(code, { catalog, projectRoot = process.cwd(), lang = 'jsx', providers, setup, cssMode = 'bundle', minify = false, probes = false } = {}) {
   const provs = setup ? [] : pickProviders(catalog, providers)
+  const setupPath = setupFile(setup, projectRoot)
   const allowed = allowedImports(catalog)
   const screenPlugin = {
     name: 'dsnative-screen',
@@ -112,7 +131,7 @@ export async function bundleScreen(code, { catalog, projectRoot = process.cwd(),
   }
   try {
     const result = await esbuild.build({
-      stdin: { contents: entrySource(provs, { setupPath: setupFile(setup, projectRoot) }), loader: 'jsx', resolveDir: projectRoot, sourcefile: ENTRY },
+      stdin: { contents: probes ? probeEntrySource(provs, setupPath) : entrySource(provs, { setupPath }), loader: 'jsx', resolveDir: projectRoot, sourcefile: ENTRY },
       bundle: true,
       write: false,
       outdir: path.join(projectRoot, '.dsnative', 'out'),
