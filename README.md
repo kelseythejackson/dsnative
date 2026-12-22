@@ -196,6 +196,40 @@ them in headless Chromium. An element that throws while rendering fails the chec
 errors and elements the script never defines come back as warnings. Libraries that inherit the
 page's font get a plain system font, standing in for the app's own page styles.
 
+## Check a design system: `dsnative doctor`
+
+```sh
+npx dsnative doctor <package-or-path>   # or no argument, for the one in dsnative.config.json
+```
+
+Reports how well dsnative can work with a design system before you pay for a model call. It builds
+the catalog in memory, then checks:
+
+| Check | Looks at |
+|---|---|
+| Components, Props, Examples, Tokens | what ingest found |
+| Prompt | how many tokens (estimated) it takes to describe the system to the model, which every screen pays for; too many for a model is a problem |
+| Validator | whether correct code is accepted and mistakes are caught: wrong values for style props (`variant`, `color`, …) and props that don't exist |
+| Setup | whether the library bundles, Chromium starts and your [`setup` module](#providers-that-need-props) works |
+| Rendering | every usable component, rendered on its own with only its required props, inside the parent it needs |
+
+For React, the library's own type declarations decide what correct code is: where the compiler accepts
+a component and dsnative's rules don't, dsnative has misread the library. For web components it is each
+element on its own, and the examples in the library's docs.
+
+In the rendering check, required props get the value the library's stories use most, or a placeholder. A component ends up
+in one of four groups: it rendered; it showed nothing (normal for a closed menu or dialog); it
+threw; or it could not be tested fairly, because it needs real data or may have rejected a
+placeholder. One that threw isn't necessarily broken. Often it needs something its types don't
+say, such as a label, which a generated screen would miss too.
+
+`doctor` makes no model calls and writes no files: checking another library leaves your config
+alone. It exits 2 when something stops dsnative from working (no components, a prompt that doesn't
+fit, correct code refused for more than 5% of components, a setup that fails, or more than half of the
+tested components throwing); warnings alone exit 0. `--json` prints the
+whole report. It can't tell whether components look right, or how well the model will use them:
+run an eval for that.
+
 ## How extraction works
 
 | What | How |
@@ -205,7 +239,7 @@ page's font get a plain system font, standing in for the app's own page styles.
 | Variants | Literal unions, including literals hidden inside responsive objects and branded `string & {}` unions |
 | Status | Entry point (`/experimental`, `/deprecated`) and `@deprecated` JSDoc; providers are excluded from generation |
 | Examples | Babel parses stories; story args are inlined; each example is marked on-system or not (raw HTML, escape-hatch props, non-catalog imports) |
-| Composition | A subcomponent must sit inside its parent when every story that shows its surrounding JSX agrees |
+| Composition | A subcomponent must sit inside its parent when every story that shows its surrounding JSX agrees. Without stories, the parent is guessed from the name and tested by rendering the part with and without it (needs the package installed and Chromium): one that renders alone has no such rule, one that throws alone but works inside does, and the rest stay marked as guesses |
 | Tokens | Categorized by `$type`, name and value; references are resolved; per-theme values are kept |
 
 ## Generation
@@ -332,7 +366,7 @@ generated module in two layers. Errors block; warnings and infos do not.
 | `unknown-prop`, `invalid-prop-value`, `missing-required-prop` | props and values the catalog does not allow, including each branch of a ternary and responsive objects |
 | `escape-hatch-prop`, `inline-style`, `open-polymorphic-prop`, `prop-spread` | ways around the system's styling or around validation |
 | `raw-color`, `hard-coded-size`, `unknown-token` | hex/rgb/hsl colors, px/rem values, `var(--x)` for tokens that don't exist |
-| `composition` | subcomponents outside their parent, followed through local components (error when the stories prove it, warning when they mostly do or only the name says so) |
+| `composition` | subcomponents outside their parent, followed through local components (error when the stories prove it, warning when they mostly do, when the part fails to render without it, or when only the name says so) |
 | `disallowed-react-api`, `missing-default-export`, `syntax-error` | `createElement` and similar bypasses; the screen must be the default export |
 | `experimental-component` (info) | experimental components are allowed but flagged (once per component) |
 | `usually-set-prop` (warning / info) | a prop the types call optional but every story passes, such as a table's column template; a warning (and a retry) when every example sets it, a note when most do. Enum and boolean props are left out, since those are stylistic choices |

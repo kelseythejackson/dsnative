@@ -8,6 +8,7 @@ import { globFiles } from './files.js'
 import { extractTokens } from './tokens.js'
 import { adapterForConfig } from '../adapters/index.js'
 import { SCHEMA_VERSION } from '../catalog.js'
+import { renderSettings } from '../config.js'
 
 /**
  * An adapter's extractCatalog(config) returns { designSystem, policy, components, hooks,
@@ -191,6 +192,7 @@ export async function buildCatalog(config, { projectRoot = config.baseDir, log =
     },
   }
   await checkRuntime(adapter, catalog, { projectRoot, log })
+  await checkNesting(adapter, catalog, { projectRoot, log, ...renderSettings(config) })
   catalog.quality.buildMs = Date.now() - t0
   return catalog
 }
@@ -221,6 +223,30 @@ async function checkRuntime(adapter, catalog, { projectRoot, log }) {
   const others = result.undefined.filter(t => !usable.includes(t))
   if (others.length) q.diagnostics.push(`${script} never defines ${others.map(t => `<${t}>`).join(', ')} (not used for screens).`)
   for (const e of result.errors) q.diagnostics.push(`Loading ${script} threw: ${e}`)
+}
+
+// A part's name puts it in a parent (Form.Item in Form), but that is a guess: many libraries use
+// the dot only to group things (Typography.Text, Input.TextArea). Where no example settles it,
+// rendering does, for adapters that can.
+async function checkNesting(adapter, catalog, { projectRoot, log, providers, setup }) {
+  if (!adapter.checkNesting) return
+  const guessed = Object.values(catalog.components).filter(c => c.allowed && c.rules?.evidence === 'naming' && c.rules.requiresAncestor)
+  if (!guessed.length) return
+  const result = await adapter.checkNesting(catalog, guessed.map(c => c.id), { projectRoot, providers, setup })
+  if (result.skipped) {
+    const note = `${guessed.length} placement rule${guessed.length === 1 ? ' is' : 's are'} guessed from component names and could not be checked: ${result.skipped}`
+    log(note)
+    catalog.quality.diagnostics.push(note)
+    return
+  }
+  const tally = { wrong: 0, right: 0, unclear: 0 }
+  for (const c of guessed) {
+    const { needed, message } = result.get(c.id)
+    tally[needed === null ? 'unclear' : needed ? 'right' : 'wrong']++
+    if (needed) c.rules = { requiresAncestor: c.rules.requiresAncestor, evidence: 'render', message }
+    else if (needed === false) c.rules = { requiresAncestor: null, evidence: 'render', note: `Its name suggests <${c.rules.requiresAncestor}>, but it renders without it` }
+  }
+  log(`Nesting check: of ${guessed.length} parents guessed from names, ${tally.right} needed, ${tally.wrong} not needed, ${tally.unclear} unclear`)
 }
 
 function topN(obj, n) {

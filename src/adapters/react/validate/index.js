@@ -70,7 +70,7 @@ function isWidenedLiteral(message, computedOnLine) {
 }
 
 // Map each design-system entry point to its declaration file.
-function typesModuleMap(catalog, projectRoot) {
+export function typesModuleMap(catalog, projectRoot) {
   const map = new Map()
   const ds = catalog.designSystem
   for (const target of [ds.typesDir && path.resolve(projectRoot, ds.typesDir), ds.name]) {

@@ -244,9 +244,13 @@ function inlineArgs(code, renderPath, args) {
   return text
 }
 
-/** Extract ```jsx/tsx code blocks from Markdown/MDX files. */
+/**
+ * Extract ```jsx/tsx code blocks from Markdown/MDX files. Returns { docs, skipped }: docs are written
+ * for people, so a block may not be a valid module (two versions of a line side by side, say).
+ */
 export function extractDocs({ files, lookup, classifySource, escapeHatchProps = [], baseDir }) {
   const docs = []
+  const skipped = []
   for (const file of files) {
     const text = fs.readFileSync(file, 'utf8')
     const rel = path.relative(baseDir, file)
@@ -262,7 +266,11 @@ export function extractDocs({ files, lookup, classifySource, escapeHatchProps = 
       const resolve = imports.size
         ? makeResolver(imports, lookup, classifySource, file)
         : name => lookup(name, { file }) // bare snippets: assume catalog names are in scope
-      const analysis = analyzeJsx(ast, resolve, { escapeHatchProps })
+      let analysis
+      try { analysis = analyzeJsx(ast, resolve, { escapeHatchProps }) } catch (e) {
+        skipped.push(`${rel}:${text.slice(0, m.index).split('\n').length} (${String(e.message).split('\n')[0]})`)
+        continue
+      }
       if (!analysis.elements.length) continue
       const components = [...new Set(analysis.elements.map(e => e.qualified).filter(q => q && !q.startsWith('companion:')))]
       docs.push({
@@ -273,7 +281,7 @@ export function extractDocs({ files, lookup, classifySource, escapeHatchProps = 
       })
     }
   }
-  return docs
+  return { docs, skipped }
 }
 
 export { jsxName }

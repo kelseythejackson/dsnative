@@ -7,6 +7,8 @@ import { createHtmlValidator } from './validate.js'
 import { buildSystemPrompt, buildUserPrompt, buildFeedbackPrompt, buildBaselinePrompt } from './prompt.js'
 import { renderHtmlScreen, checkHtmlSetup, previewHtmlScreen, galleryHtmlScreens } from './render.js'
 import { checkRuntime } from './runtime.js'
+import { probeHtmlComponents } from './probes.js'
+import { checkHtmlValidator } from './selfcheck.js'
 
 export default {
   name: 'html',
@@ -29,6 +31,10 @@ export default {
   render: renderHtmlScreen,
   /** Setup problems to report before any model call. */
   checkSetup: checkHtmlSetup,
+  /** Renders every element on its own, for `dsnative doctor`. */
+  probeComponents: probeHtmlComponents,
+  /** Tries the validator on markup whose answer is known, for `dsnative doctor`. */
+  checkValidator: checkHtmlValidator,
   preview: previewHtmlScreen,
   gallery: galleryHtmlScreens,
   /** Console errors while rendering: from the elements, not a framework. Not worth a retry. */

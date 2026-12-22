@@ -93,6 +93,17 @@ async function main() {
     console.log(`  ${path.relative(cwd, catalogPath)}\n  ${path.relative(cwd, reportPath)}`)
     return
   }
+  if (cmd === 'doctor') {
+    const { runDoctor, formatDoctor } = await import('../src/doctor.js')
+    const { closeBrowser } = await import('../src/render/browser.js')
+    let report
+    try {
+      report = await runDoctor({ target: positional[0], cwd, configPath, log: m => console.error(`  · ${m}`) })
+    } finally { await closeBrowser() }
+    console.log(flags.json ? JSON.stringify(report, null, 2) : `\n${formatDoctor(report)}`)
+    process.exitCode = report.ok ? 0 : 2
+    return
+  }
   if (cmd === 'validate') {
     const catalogPath = path.resolve(cwd, flags.catalog || path.join(outDir, 'catalog.json'))
     const catalog = readCatalog(catalogPath)

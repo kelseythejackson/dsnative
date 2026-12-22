@@ -203,9 +203,12 @@ function isInherited(sym) {
   return decls.every(d => INHERITED_DECL.test(d.getSourceFile().fileName))
 }
 
-/** Read the props of a component from the probe alias `P_i`. */
-function readProps(checker, propsType, location) {
-  const members = propsType.isUnion() ? stripNullish(propsType.types) : [propsType]
+/**
+ * Read a component's props. `propsTypes` has one type per way to call it (its overloads): like the
+ * members of a union, a prop is required only when every one of them requires it.
+ */
+function readProps(checker, propsTypes, location) {
+  const members = [...new Set(propsTypes.flatMap(t => t.isUnion() ? stripNullish(t.types) : [t]))]
   const byName = new Map()
   for (const m of members) {
     for (const sym of checker.getPropertiesOfType(m)) {
@@ -218,7 +221,8 @@ function readProps(checker, propsType, location) {
       if (existing) {
         existing.occurrences++
         existing.optionalSomewhere ||= optional || neverType
-        if (!neverType) existing.types.push(type)
+        if (!existing.types.length && !neverType) existing.sym = sym // describe it where it can be used
+        if (!neverType && !existing.types.includes(type)) existing.types.push(type)
       } else {
         byName.set(name, { sym, types: neverType ? [] : [type], optionalSomewhere: optional || neverType, occurrences: 1 })
       }
@@ -295,6 +299,43 @@ function mergeClasses(classes) {
   return { kind: 'other', values: [] }
 }
 
+// Symbols from two programs are different objects, so compare where they are declared.
+function declarationKey(sym) {
+  const d = sym.declarations?.[0]
+  return d ? `${d.getSourceFile().fileName}:${d.pos}` : null
+}
+
+/**
+ * Components exported as a group: `export * as Dialog from './dialog'`, or an object of parts. The
+ * group (<Dialog>) is not a component, so it can't be a part's parent; its Root is, when it has one.
+ * Libraries often export each part under a flat name as well (DialogContent). That is the same
+ * component, so it becomes an alias of the grouped one instead of a second entry.
+ */
+function resolveGroups(components, declarationOf) {
+  const key = (c, name) => `${c.importPath}:${name}`
+  const byKey = new Map(components.map(c => [key(c, c.name), c]))
+  const members = new Map() // declaration -> grouped component
+  for (const c of components) {
+    if (!c.parent || byKey.has(key(c, c.parent))) continue
+    c.group = c.parent
+    const root = byKey.get(key(c, `${c.group}.Root`))
+    // Root's own variants (RootProvider) stand in for it, not inside it.
+    const isRoot = c.name.slice(c.group.length + 1).startsWith('Root')
+    c.parent = root && !isRoot ? root.name : null
+    const { declaration, exportDoc } = declarationOf.get(c)
+    if (exportDoc.deprecated) c.status = 'deprecated'
+    if (declaration && !members.has(declaration)) members.set(declaration, c)
+  }
+  for (let i = components.length - 1; i >= 0; i--) {
+    const c = components[i]
+    const same = !c.parent && !c.group && members.get(declarationOf.get(c).declaration)
+    // A flat name that is deprecated while the grouped one isn't keeps its own entry, to say so.
+    if (!same || same.status !== c.status || components.some(o => o.parent === c.name && o.importPath === c.importPath)) continue
+    ;(same.aliases ||= []).unshift({ name: c.name, importPath: c.importPath })
+    components.splice(i, 1)
+  }
+}
+
 /**
  * Extract components from declaration files.
  * @returns {{components: object[], hooks: object[], diagnostics: string[], htmlGlobal?: string[]}}
@@ -342,15 +383,17 @@ export function extractComponents({ pkgDir, entries }) {
 
   const htmlGlobal = checker.getPropertiesOfType(checker.getTypeAtLocation(aliases.get('HTML_GLOBAL').name)).map(p => String(p.escapedName)).sort()
   const components = []
+  const declarationOf = new Map() // component -> where it is declared, whatever name it is exported under
   for (const probe of probes) {
     const cDecl = aliases.get(`C${probe.i}`)
     const pDecl = aliases.get(`P${probe.i}`)
     const isComp = checker.typeToString(checker.getTypeAtLocation(cDecl.name)) === 'true'
     if (!isComp) continue
     // React.ComponentProps infers from the *last* overload, which for polymorphic
-    // components is the generic `as` overload. Prefer the first non-generic call
-    // signature: that is what plain JSX usage (without `as`) is checked against.
-    let propsType = checker.getTypeAtLocation(pDecl.name)
+    // components is the generic `as` overload. Prefer the non-generic call signatures:
+    // those are what plain JSX usage (without `as`) is checked against. There can be several,
+    // such as a button that is a link when given `href`.
+    let propsTypes = [checker.getTypeAtLocation(pDecl.name)]
     {
       let t = checker.getTypeOfSymbol(probe.exportInfo.symbol)
       for (const part of probe.qualified.split('.').slice(1)) {
@@ -359,14 +402,11 @@ export function extractComponents({ pkgDir, entries }) {
         if (!t) break
       }
       const sigs = t ? checker.getSignaturesOfType(t, ts.SignatureKind.Call) : []
-      const plain = sigs.find(s => !s.typeParameters?.length && s.parameters.length >= 1)
-      if (plain && sigs.length > 1) {
-        const param = plain.parameters[0]
-        propsType = checker.getTypeOfSymbolAtLocation(param, param.valueDeclaration || pDecl)
-      }
+      const plain = sigs.filter(s => !s.typeParameters?.length && s.parameters.length >= 1)
+      if (plain.length && sigs.length > 1) propsTypes = plain.map(s => checker.getTypeOfSymbolAtLocation(s.parameters[0], s.parameters[0].valueDeclaration || pDecl))
     }
     let props
-    try { props = readProps(checker, propsType, pDecl) } catch (err) { diagnostics.push(`${probe.qualified}: ${err.message}`); props = { own: [], inherited: [] } }
+    try { props = readProps(checker, propsTypes, pDecl) } catch (err) { diagnostics.push(`${probe.qualified}: ${err.message}`); props = { own: [], inherited: [] } }
     // An index signature means the types accept any prop (e.g. polymorphic over ElementType).
     // Fall back to global HTML attributes so validation stays strict but realistic.
     let openProps = false
@@ -392,7 +432,7 @@ export function extractComponents({ pkgDir, entries }) {
       status = 'deprecated'
       deprecatedMessage = typeof tags.deprecated === 'string' ? tags.deprecated : undefined
     }
-    components.push({
+    const component = {
       name: probe.qualified,
       exportName: probe.qualified.split('.')[0],
       importPath: probe.entry.importPath,
@@ -403,8 +443,11 @@ export function extractComponents({ pkgDir, entries }) {
       props: props.own,
       inheritedProps: props.inherited,
       ...(openProps ? { openProps: true } : {}),
-    })
+    }
+    components.push(component)
+    declarationOf.set(component, { declaration: declarationKey(resolveAlias(checker, docSym)), exportDoc: exportDoc.tags })
   }
+  resolveGroups(components, declarationOf)
 
   // Subcomponents of a deprecated component are deprecated too.
   const deprecatedRoots = new Set(components.filter(c => c.status === 'deprecated').map(c => `${c.importPath}:${c.name}`))

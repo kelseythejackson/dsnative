@@ -1,5 +1,5 @@
 // Integration test against GitHub Primer (vendor/primer-react + installed @primer/react).
-import { test, before } from 'node:test'
+import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import { detectConfig } from '../src/config.js'
 import { buildCatalog } from '../src/ingest/index.js'
+import { closeBrowser } from '../src/render/browser.js'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const target = 'vendor/primer-react/packages/react'
@@ -18,6 +19,7 @@ before(async () => {
   if (!available) return
   cat = await buildCatalog(detectConfig(target, root).config, { projectRoot: root })
 })
+after(() => closeBrowser())
 const prop = (id, name) => cat.components[id].props.find(p => p.name === name)
 
 test('primer: core components and variants', { skip: !available }, () => {
